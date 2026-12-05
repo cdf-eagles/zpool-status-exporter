@@ -26,7 +26,10 @@ dnf install -y --setopt=tsflags= "${rpm}"
 for f in /usr/bin/zpool-status-exporter \
     /usr/lib/systemd/system/zpool-status-exporter.service \
     /etc/sysconfig/zpool-status-exporter \
-    /usr/share/man/man8/zpool-status-exporter.8.gz; do
+    /usr/share/man/man8/zpool-status-exporter.8.gz \
+    /usr/share/licenses/zpool-status-exporter/LICENSE \
+    /usr/share/licenses/zpool-status-exporter/third_party/go/LICENSE \
+    /usr/share/licenses/zpool-status-exporter/third_party/github.com/prometheus/client_golang/prometheus/NOTICE; do
     if [ ! -f "${f}" ]; then
         echo "not installed: ${f}" >&2
         exit 1

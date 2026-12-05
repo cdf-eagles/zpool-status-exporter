@@ -11,7 +11,7 @@ license: BSD-3-Clause
 recommends:
   - smartmontools
 contents:
-  - src: dist/zpool-status-exporter-linux-amd64
+  - src: build/zpool-status-exporter-linux-amd64
     dst: /usr/bin/zpool-status-exporter
     file_info:
       mode: 0755
@@ -28,6 +28,12 @@ contents:
     dst: /usr/share/man/man8/zpool-status-exporter.8.gz
     file_info:
       mode: 0644
+  # The repository's LICENSE and the license and NOTICE texts of everything
+  # the binary links, collected by the release workflow, which sets their
+  # modes. A file_info mode here would apply to the directories too.
+  - src: build/licenses-linux/
+    dst: /usr/share/licenses/zpool-status-exporter
+    type: tree
 scripts:
   postinstall: packaging/linux/postinstall.sh
   preremove: packaging/linux/preremove.sh
