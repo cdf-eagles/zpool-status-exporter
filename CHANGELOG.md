@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-05
+  - The README's Licenses section names the repository's license and the licenses of the Go modules statically linked into the release binaries and packages. Found internally from backlog item 712.
 - 2026-11-23
   - Continuous integration (CI) retries each pinned tool download (`--retry 8 --retry-delay 30 --retry-max-time 300 --retry-all-errors`) for up to about five minutes, so a passing error from GitHub's release download service, such as the 504 replies of 2026-11-08, no longer fails the job before its checks run; the SHA-256 check after each download is unchanged. Found internally from backlog item 516.
 - 2026-11-22

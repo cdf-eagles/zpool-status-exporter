@@ -311,6 +311,14 @@ and ship with the next release.
 
 See `CHANGELOG.md` for changes.
 
-## License
+## Licenses
 
-BSD 3-Clause; see `LICENSE`.
+The files in this repository are under the [BSD 3-Clause license](LICENSE).
+
+The release binaries, the RPM package, and the FreeBSD package are statically linked Go programs, so they also contain the Go standard library and the modules in `go.mod`, each under its own license: the Prometheus modules (`client_golang`, `client_model`, `common`, `exporter-toolkit`, and `procfs`), `coreos/go-systemd`, `mwitkow/go-conntrack`, and `go.yaml.in/yaml` (Apache 2.0); `alecthomas/kingpin`, `alecthomas/units`, `beorn7/perks`, `cespare/xxhash`, `golang-jwt/jwt`, `jpillora/backoff`, `mdlayher/socket`, and `mdlayher/vsock` (MIT); `klauspost/compress` (BSD 3-Clause, with some packages under Apache 2.0 or MIT); and the Go standard library, the `golang.org/x` modules, `google/uuid`, `google.golang.org/protobuf`, `munnerz/goautoneg`, and `xhit/go-str2duration` (BSD 3-Clause). To list the modules built into a binary, with their versions:
+
+```shell
+go version -m zpool-status-exporter-linux-amd64
+```
+
+Each module's source is at its module path, and the [Go module mirror](https://proxy.golang.org) keeps every published version.
