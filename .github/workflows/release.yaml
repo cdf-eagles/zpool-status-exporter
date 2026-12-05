@@ -101,6 +101,14 @@ jobs:
           for os in freebsd linux; do
             CGO_ENABLED=0 GOOS="$os" GOARCH=amd64 go build -trimpath -ldflags "$ldflags" -o "build/${PROJECT}-${os}-amd64" ./cmd/zpool-status-exporter
           done
+          # Go stamps a binary built from a tree with changed or untracked
+          # files as +dirty. build/ and dist/ are ignored, so each binary must
+          # carry vcs.modified=false.
+          for f in build/"${PROJECT}"-*; do
+            if ! go version -m "$f" | grep -q 'vcs.modified=false$'; then
+              echo "::error::${f} was not built from a clean tree"; exit 1
+            fi
+          done
           gzip -9nc docs/zpool-status-exporter.8 > dist/zpool-status-exporter.8.gz
 
       # go-licenses is built for the runner first: run through `go tool` with
