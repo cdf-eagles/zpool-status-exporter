@@ -41,5 +41,8 @@ go.work.sum
 # Added by goreleaser init:
 dist/
 
+# Release build output; untracked files would stamp the binaries +dirty
+/build/
+
 # macOS Finder metadata
 .DS_Store
