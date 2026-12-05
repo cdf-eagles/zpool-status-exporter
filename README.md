@@ -288,7 +288,8 @@ Work is squash merged into `main` through pull requests from `fix/`,
    prefixes of the pull requests merged since the last tag (it looks them up
    with the GitHub CLI, `gh`).
 2. A signed release candidate tag `vX.Y.Z-rc.N` on a `main` commit builds the
-   binaries and the FreeBSD and RPM packages and publishes a pre-release.
+   binary archives and the FreeBSD and RPM packages, each with its license
+   texts, and publishes a pre-release.
    The RPM package is signed with the package repository's OpenPGP key (the
    `PACKAGES_SIGNING_KEY` secret, which must match
    `packaging/packages-signing.asc`), and the workflow checks its signature,
@@ -315,10 +316,12 @@ See `CHANGELOG.md` for changes.
 
 The files in this repository are under the [BSD 3-Clause license](LICENSE).
 
-The release binaries, the RPM package, and the FreeBSD package are statically linked Go programs, so they also contain the Go standard library and the modules in `go.mod`, each under its own license: the Prometheus modules (`client_golang`, `client_model`, `common`, `exporter-toolkit`, and `procfs`), `coreos/go-systemd`, `mwitkow/go-conntrack`, and `go.yaml.in/yaml` (Apache 2.0); `alecthomas/kingpin`, `alecthomas/units`, `beorn7/perks`, `cespare/xxhash`, `golang-jwt/jwt`, `jpillora/backoff`, `mdlayher/socket`, and `mdlayher/vsock` (MIT); `klauspost/compress` (BSD 3-Clause, with some packages under Apache 2.0 or MIT); and the Go standard library, the `golang.org/x` modules, `google/uuid`, `google.golang.org/protobuf`, `munnerz/goautoneg`, and `xhit/go-str2duration` (BSD 3-Clause). To list the modules built into a binary, with their versions:
+The release archives, the RPM package, and the FreeBSD package hold a statically linked Go program, so they also contain the Go standard library and the modules it links, each under its own license: the Prometheus modules (`client_golang`, `client_model`, `common`, `exporter-toolkit`, and `procfs`), `coreos/go-systemd`, `mwitkow/go-conntrack`, and `go.yaml.in/yaml` (Apache 2.0); `alecthomas/kingpin`, `alecthomas/units`, `beorn7/perks`, `cespare/xxhash`, `golang-jwt/jwt`, `jpillora/backoff`, `mdlayher/socket` (Linux only), `mdlayher/vsock`, and `pandatix/go-abnf` (MIT); and the Go standard library, the `golang.org/x` modules, `google/uuid`, `google.golang.org/protobuf`, `munnerz/goautoneg`, and `xhit/go-str2duration` (BSD 3-Clause).
+
+Each of them ships with those license texts: this repository's `LICENSE`, the Go standard library's, and the `LICENSE` and `NOTICE` files of every linked module, under `third_party/` by module path. They are at the top of each release archive (`zpool-status-exporter-<version>-<os>-amd64.tar.gz`), in `/usr/share/licenses/zpool-status-exporter/` from the RPM package, and in `/usr/local/share/licenses/zpool-status-exporter-<version>/` from the FreeBSD package. The release build collects them with [go-licenses](https://github.com/google/go-licenses), pinned in `ci/tools/go.mod`, and fails if a linked module's license is not on `ci/allowed-licenses`; CI runs the same check on every pull request. To list the modules built into a binary, with their versions:
 
 ```shell
-go version -m zpool-status-exporter-linux-amd64
+go version -m zpool-status-exporter
 ```
 
 Each module's source is at its module path, and the [Go module mirror](https://proxy.golang.org) keeps every published version.

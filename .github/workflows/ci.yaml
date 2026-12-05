@@ -160,7 +160,34 @@ jobs:
           set -euo pipefail
           go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/govulncheck" \
             golang.org/x/vuln/cmd/govulncheck
-          "${RUNNER_TEMP}/govulncheck" -mode=binary "${RUNNER_TEMP}/govulncheck"
+          go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/go-licenses" \
+            github.com/google/go-licenses/v2
+          for tool in govulncheck go-licenses; do
+            "${RUNNER_TEMP}/govulncheck" -mode=binary "${RUNNER_TEMP}/${tool}"
+          done
+
+      # Every module linked into the FreeBSD or Linux build must carry a
+      # license on ci/allowed-licenses, the account's approved allow-list as
+      # SPDX IDs; the release build checks the same list. go-licenses runs
+      # as the binary built above: through `go tool` with GOOS set, it would
+      # itself be built for that system and fail to start. A -trimpath build
+      # has no GOROOT of its own, and without one go-licenses takes every
+      # package for the standard library and checks none, so GOROOT is set
+      # and the report must list this module.
+      - name: Check the dependency licenses against the allow-list
+        run: |
+          set -euo pipefail
+          GOROOT=$(go env GOROOT)
+          export GOROOT
+          module=$(go list -m)
+          for os in freebsd linux; do
+            echo "== ${os}"
+            seen=$(GOOS="$os" GOARCH=amd64 CGO_ENABLED=0 "${RUNNER_TEMP}/go-licenses" report ./...)
+            printf '%s\n' "$seen" | grep -q "^${module}," || {
+              echo "::error::go-licenses lists no package for ${os}"; exit 1; }
+            GOOS="$os" GOARCH=amd64 CGO_ENABLED=0 "${RUNNER_TEMP}/go-licenses" check ./... \
+              --allowed_licenses="$(cat ci/allowed-licenses)"
+          done
 
       - name: Build for FreeBSD and Linux
         run: |
