@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-06
+  - CI steps that test a value hand it to `grep` as a here-string, or capture a command's output first, instead of piping it into `grep -q`: under `pipefail` an early-exiting `grep` can fail the writer and so the step (shellcheck SC2337, reported once Homebrew's shellcheck was upgraded).
+  - Continuous integration (CI) pins nfpm 2.49.0 in place of 2.48.0 and the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4, the newest releases the CI runners can install. Found internally from backlog item 637.
 - 2026-12-05
   - Every release binary is built from a clean tree: the Linux binary of v1.2.1-rc.1 carried a `+dirty` version stamp because the release wrote the FreeBSD binary into the untracked `build/` first. `build/` is now ignored, and the release fails when a binary's build information does not show `vcs.modified=false`.
   - The release publishes each binary in an archive, `zpool-status-exporter-<version>-<os>-amd64.tar.gz`, with the manual page and the license texts it must carry: the repository's `LICENSE`, the Go standard library's, and the `LICENSE` and `NOTICE` files of every module it links, under `third_party/`. The bare `zpool-status-exporter-<os>-amd64` release files are gone. The RPM package installs the same texts in `/usr/share/licenses/zpool-status-exporter/`, and the FreeBSD package in `/usr/local/share/licenses/zpool-status-exporter-<version>/`; before, the packages and binaries carried none of them, which the Apache 2.0, MIT, and BSD licenses of the linked modules require. The release build collects the texts with go-licenses v2.0.1, pinned in `ci/tools/go.mod`, and the RPM check on AlmaLinux 9 and 10 confirms they are installed. Found internally from backlog item 713.
