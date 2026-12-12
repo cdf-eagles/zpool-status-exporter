@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-12
+  - The exporter is built and tested with Go 1.27.5 (`go.mod`, the CI tool module, and the golangci-lint hook) in place of 1.27.4, whose standard library has four vulnerabilities fixed in 1.27.5, in `net/http` (among them GO-2026-7051 and GO-2026-7049) and `encoding/json` (GO-2026-7038); the exporter serves its metrics over `net/http`. Found internally from backlog item 746.
 - 2026-12-06
   - CI steps that test a value hand it to `grep` as a here-string, or capture a command's output first, instead of piping it into `grep -q`: under `pipefail` an early-exiting `grep` can fail the writer and so the step (shellcheck SC2337, reported once Homebrew's shellcheck was upgraded).
   - Continuous integration (CI) pins nfpm 2.49.0 in place of 2.48.0 and the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4, the newest releases the CI runners can install. Found internally from backlog item 637.
