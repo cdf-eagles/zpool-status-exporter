@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-17
+  - A final release's pull request on the package repository, `packages`, also adds the FreeBSD package (`zpool-status-exporter-<version>.pkg`), which `packages` now serves from a signed FreeBSD pkg repository, so `pkg install zpool-status-exporter` works and `pkg upgrade` offers each new release; the README's Install section gives the setup. Found internally from backlog item 782.
 - 2026-12-12
   - The exporter is built and tested with Go 1.27.5 (`go.mod`, the CI tool module, and the golangci-lint hook) in place of 1.27.4, whose standard library has four vulnerabilities fixed in 1.27.5, in `net/http` (among them GO-2026-7051 and GO-2026-7049) and `encoding/json` (GO-2026-7038); the exporter serves its metrics over `net/http`. Found internally from backlog item 746.
 - 2026-12-06
