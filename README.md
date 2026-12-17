@@ -24,10 +24,25 @@ are tested against synthesized data only, not against a live host.
 
 ## Install
 
-- FreeBSD: download `zpool-status-exporter-<version>.pkg` from the GitHub
-  release, `pkg add zpool-status-exporter-<version>.pkg`, then
+- FreeBSD 15 (amd64): install the package from the account's package
+  repository, [packages](https://github.com/cdf-eagles/packages), and
+  `pkg upgrade` then installs each new release:
+
+  ```sh
+  sudo mkdir -p /usr/local/etc/ssl/pkg /usr/local/etc/pkg/repos
+  sudo fetch -o /usr/local/etc/ssl/pkg/py-findbig.rsa.pub https://cdf-eagles.github.io/packages/py-findbig.rsa.pub
+  sudo fetch -o /usr/local/etc/pkg/repos/packages.conf https://cdf-eagles.github.io/packages/packages.conf
+  sudo pkg update
+  sudo pkg install zpool-status-exporter
+  ```
+
+  The repository's catalogue is signed with the RSA key `py-findbig.rsa.pub`
+  (see the [packages README](https://github.com/cdf-eagles/packages#keys)).
+  Without the repository, download `zpool-status-exporter-<version>.pkg`
+  from the GitHub release and `pkg add` it; `pkg upgrade` then offers no new
+  releases. Either way, enable and start the exporter with
   `sysrc zpool_status_exporter_enable=YES` and
-  `service zpool_status_exporter start`. Set extra flags with
+  `service zpool_status_exporter start`, and set extra flags with
   `sysrc zpool_status_exporter_args="..."`.
 - Linux (x86_64) with dnf: Red Hat Enterprise Linux (RHEL) 9 or 10, its
   rebuilds such as Rocky Linux and AlmaLinux, and Fedora install the RPM (Red

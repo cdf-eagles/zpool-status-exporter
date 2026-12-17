@@ -1,14 +1,15 @@
 #!/bin/sh
-# Add a release's Linux package to the account's package repository.
+# Add a release's Linux and FreeBSD packages to the account's package
+# repository.
 #
-# lines prints the manifest line for a release's .rpm from its SHA256SUMS
-# file, "<tag> <release candidate tag> <file> <sha256>", and refuses a
-# checksum file that lacks the .rpm or holds a malformed entry for it. pr
-# reads sources/zpool-status-exporter.txt from the package repository,
-# appends the release's line on a new branch through the GitHub API, and
-# opens a pull request; it needs gh with a token that may write the package
-# repository's contents and pull requests. It exits 0 without a change when
-# the list already holds the tag.
+# lines prints the manifest lines for a release from its SHA256SUMS file:
+# one "<tag> <release candidate tag> <file> <sha256>" line for each of the
+# .rpm and the .pkg, and refuses a checksum file that lacks one of them or
+# holds a malformed entry. pr reads sources/zpool-status-exporter.txt from
+# the package repository, appends the release's lines on a new branch
+# through the GitHub API, and opens a pull request; it needs gh with a token
+# that may write the package repository's contents and pull requests. It
+# exits 0 without a change when the list already holds the tag.
 #
 # Exits 0 on success, 1 when a step fails, and 2 on a usage error.
 #
@@ -70,25 +71,26 @@ lines() {
 		exit 2
 	}
 	version=${tag#v}
-	file="zpool-status-exporter-${version}-1.x86_64.rpm"
-	n=$(awk -v f="$file" '$2 == f || $2 == "*" f { n++ } END { print n + 0 }' "$sums")
-	if [ "$n" -ne 1 ]; then
-		echo "expected one ${file} line in $sums, found $n" >&2
-		exit 2
-	fi
-	sum=$(awk -v f="$file" '$2 == f || $2 == "*" f { print $1 }' "$sums")
-	case "$sum" in
-	*[!0-9a-f]* | "")
-		echo "not a SHA-256 checksum for ${file}: $sum" >&2
-		exit 2
-		;;
-	*) ;;
-	esac
-	if [ "${#sum}" -ne 64 ]; then
-		echo "not a SHA-256 checksum for ${file}: $sum" >&2
-		exit 2
-	fi
-	printf '%s %s %s %s\n' "$tag" "$rc" "$file" "$sum"
+	for file in "zpool-status-exporter-${version}-1.x86_64.rpm" "zpool-status-exporter-${version}.pkg"; do
+		n=$(awk -v f="$file" '$2 == f || $2 == "*" f { n++ } END { print n + 0 }' "$sums")
+		if [ "$n" -ne 1 ]; then
+			echo "expected one ${file} line in $sums, found $n" >&2
+			exit 2
+		fi
+		sum=$(awk -v f="$file" '$2 == f || $2 == "*" f { print $1 }' "$sums")
+		case "$sum" in
+		*[!0-9a-f]* | "")
+			echo "not a SHA-256 checksum for ${file}: $sum" >&2
+			exit 2
+			;;
+		*) ;;
+		esac
+		if [ "${#sum}" -ne 64 ]; then
+			echo "not a SHA-256 checksum for ${file}: $sum" >&2
+			exit 2
+		fi
+		printf '%s %s %s %s\n' "$tag" "$rc" "$file" "$sum"
+	done
 }
 
 pr() {
@@ -122,7 +124,7 @@ pr() {
 		-f "sha=${blob}" -f "branch=${branch}" >/dev/null
 	gh pr create --repo "$PACKAGES_REPO" --base main --head "$branch" \
 		--title "zpool-status-exporter ${version}" \
-		--body "Adds zpool-status-exporter ${tag}'s .rpm to ${LIST_PATH}, with the release candidate tag ${rc} its attestation names. Opened by the ${tag} release workflow."
+		--body "Adds zpool-status-exporter ${tag}'s .rpm and .pkg to ${LIST_PATH}, with the release candidate tag ${rc} their attestations name. Opened by the ${tag} release workflow."
 }
 
 [ $# -ge 1 ] || usage
