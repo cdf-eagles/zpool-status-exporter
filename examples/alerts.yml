@@ -34,6 +34,17 @@ groups:
         annotations:
           summary: "ZFS pool {{ $labels.pool }} reports permanent data errors"
 
+      # Notices count too, such as a pool feature that is not enabled.
+      - alert: ZfsPoolNeedsAttention
+        expr: >-
+          zfs_pool_needs_attention == 1
+            and on (instance, pool) zfs_pool_state{state="ONLINE"} == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ZFS pool {{ $labels.pool }} on {{ $labels.instance }} is ONLINE, but zpool status prints a message for it"
+
       - alert: ZfsPoolNearlyFull
         expr: zfs_pool_capacity_ratio > 0.85
         for: 30m
@@ -63,8 +74,58 @@ groups:
         annotations:
           summary: "SMART reports device {{ $labels.device }} on {{ $labels.instance }} as failing"
 
+      - alert: SmartDeviceUnreadable
+        expr: >-
+          zfs_smart_device_up == 0
+            unless on (instance, device) zfs_smart_device_standby == 1
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "smartctl cannot read device {{ $labels.device }} on {{ $labels.instance }}, so its SMART alerts cannot fire"
+
+      - alert: SmartDeviceVanished
+        expr: >-
+          last_over_time(zfs_smart_device_info[1d])
+            unless on (instance, serial) zfs_smart_device_info
+            unless on (instance, device) zfs_smart_device_up == 0
+            and on (instance) zfs_exporter_collector_up{collector="smart"} == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk {{ $labels.model }} with serial number {{ $labels.serial }}, last seen as {{ $labels.device }}, is gone from {{ $labels.instance }}"
+
+      # Example limits; set them from the disks' data sheets.
+      - alert: SmartTemperatureHigh
+        expr: >-
+          zfs_smart_temperature_celsius{device!~"nvme.*"} > 55
+            or zfs_smart_temperature_celsius{device=~"nvme.*"} > 75
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SMART device {{ $labels.device }} on {{ $labels.instance }} is at {{ $value }} degrees Celsius"
+
+      # Below the drive's own threshold, SmartDiskFailing fires as well.
+      - alert: NvmeSpareLow
+        expr: >-
+          zfs_smart_nvme_available_spare < 100
+            and zfs_smart_nvme_available_spare - zfs_smart_nvme_available_spare_threshold < 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVMe device {{ $labels.device }} on {{ $labels.instance }} has {{ $value }}% of its spare capacity left"
+
+      - alert: NvmeWearHigh
+        expr: zfs_smart_nvme_percentage_used >= 90
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVMe device {{ $labels.device }} on {{ $labels.instance }} has used {{ $value }}% of its rated endurance"
+
       - alert: SmartErrorLogGrowing
-        expr: increase(zfs_smart_error_log_entries[1d]) > 0
+        expr: delta(zfs_smart_error_log_entries[1d]) > 0
         labels:
           severity: warning
         annotations:
