@@ -248,8 +248,10 @@ pre-commit run --all-files
 
 Continuous integration (CI) takes its tool versions from files Dependabot
 updates: the Python tools from `ci/requirements.txt`, actionlint and the
-golangci-lint version from `.pre-commit-config.yaml`, and govulncheck from
-`ci/tools/go.mod`, a separate module that stays out of the exporter's build.
+golangci-lint version from `.pre-commit-config.yaml`, and govulncheck,
+go-licenses, and nfpm from `ci/tools/go.mod`, a separate module that stays out
+of the exporter's build. CI scans each of those three with govulncheck and
+checks the licenses of the modules it links.
 gitleaks is pinned with its checksum in `.github/workflows/ci.yaml`, and the
 weekly run's Tool drift job opens an issue when it falls behind its latest
 release. The secret scan covers the history of the checked-out commit: on a

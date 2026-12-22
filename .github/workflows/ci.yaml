@@ -21,8 +21,8 @@ concurrency:
 env:
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-  SNYK_VERSION: 1.1309.1
-  SNYK_SHA256: 728976a87371c5c631bd51a2d6f7d8dfcdcb59033cb020894c2ea85acb498d15
+  SNYK_VERSION: 1.1310.0
+  SNYK_SHA256: a7ce3733bf7f46264ba1981dc7985fb50d6cda5dfd37d35ed774f7924af4854d
   PYTHON_VERSION: "3.13.18"
 
 jobs:
@@ -152,9 +152,9 @@ jobs:
         run: go tool -modfile=ci/tools/go.mod govulncheck ./...
 
       # Snyk finds no packages in ci/tools/go.mod, which holds only tool
-      # directives, so it tests none of the tools' dependencies. Build
-      # govulncheck from that module and scan the binary's embedded module
-      # list; a called vulnerability fails the job.
+      # directives, so it tests none of the tools' dependencies. Build each
+      # tool from that module and scan the binary's embedded module list; a
+      # called vulnerability fails the job.
       - name: Run govulncheck on the CI tool module
         run: |
           set -euo pipefail
@@ -162,7 +162,9 @@ jobs:
             golang.org/x/vuln/cmd/govulncheck
           go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/go-licenses" \
             github.com/google/go-licenses/v2
-          for tool in govulncheck go-licenses; do
+          go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/nfpm" \
+            github.com/goreleaser/nfpm/v2/cmd/nfpm
+          for tool in govulncheck go-licenses nfpm; do
             "${RUNNER_TEMP}/govulncheck" -mode=binary "${RUNNER_TEMP}/${tool}"
           done
 
@@ -187,6 +189,26 @@ jobs:
               echo "::error::go-licenses lists no package for ${os}"; exit 1; }
             GOOS="$os" GOARCH=amd64 CGO_ENABLED=0 "${RUNNER_TEMP}/go-licenses" check ./... \
               --allowed_licenses="$(cat ci/allowed-licenses)"
+          done
+
+      # The CI tools are not shipped. They may also link modules under the
+      # Mozilla Public License 2.0 (MPL-2.0), which the account's rule allows
+      # for modules used unmodified. go-licenses reads the module of the
+      # directory it runs in.
+      - name: Check the CI tools' licenses
+        run: |
+          set -euo pipefail
+          GOROOT=$(go env GOROOT)
+          export GOROOT
+          allowed="$(cat ci/allowed-licenses),MPL-2.0"
+          cd ci/tools
+          for tool in golang.org/x/vuln/cmd/govulncheck github.com/google/go-licenses/v2 \
+            github.com/goreleaser/nfpm/v2/cmd/nfpm; do
+            echo "== ${tool}"
+            seen=$("${RUNNER_TEMP}/go-licenses" report "${tool}")
+            grep -q "^${tool%/cmd/*}," <<<"${seen}" || {
+              echo "::error::go-licenses lists no package for ${tool}"; exit 1; }
+            "${RUNNER_TEMP}/go-licenses" check "${tool}" --allowed_licenses="${allowed}"
           done
 
       - name: Build for FreeBSD and Linux

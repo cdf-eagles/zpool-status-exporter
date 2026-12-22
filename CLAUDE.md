@@ -53,6 +53,9 @@ repository and are not repeated here.
   workflow `env:` block unless it is a release download verified by checksum
   or `PYTHON_VERSION`, the full patch release of Python that
   `actions/setup-python` installs in every job that runs Python.
+- A tool added to `ci/tools/go.mod` is also added to the two steps of
+  `ci.yaml` that check that module: the govulncheck scan of the built tools
+  and their license check.
 
 ## Scripts and packaging
 
