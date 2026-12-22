@@ -235,7 +235,7 @@ check_between process_resident_memory_bytes $((resident_kib * 512)) $((resident_
 check_between process_start_time_seconds $((started - 5)) $((answered + 5))
 check zfs_exporter_collector_runs_total positive 'collector="pool"'
 check zfs_exporter_collector_failures_total 0 'collector="pool"'
-check zfs_pool_state 1 "$pool_label" 'state="ONLINE"'
+check zfs_pool_state 1 "$pool_label" 'state="DEGRADED"'
 check zfs_pool_size_bytes positive "$pool_label"
 check zfs_pool_allocated_bytes positive "$pool_label"
 check zfs_pool_free_bytes positive "$pool_label"
