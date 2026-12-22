@@ -3,6 +3,7 @@ package collector
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -43,8 +44,11 @@ func TestExporterRunOnceAndCollect(t *testing.T) {
 	bad.fail.Store(true)
 	e := NewExporter(nil, ScheduledJob{Job: good, Interval: time.Second}, ScheduledJob{Job: bad, Interval: time.Second, Timeout: time.Second})
 
-	if got := gather(t, e); len(got) != 0 {
-		t.Fatalf("metrics before the first run: %v", got)
+	for series := range gather(t, e) {
+		if !strings.HasPrefix(series, "zfs_exporter_collector_runs_total{") &&
+			!strings.HasPrefix(series, "zfs_exporter_collector_failures_total{") {
+			t.Fatalf("metric before the first run: %s", series)
+		}
 	}
 	e.RunOnce(context.Background())
 	got := gather(t, e)
@@ -67,6 +71,28 @@ func TestExporterRunOnceAndCollect(t *testing.T) {
 	}
 }
 
+func TestExporterCountsRunsAndFailures(t *testing.T) {
+	job, idle := &fakeJob{name: "job"}, &fakeJob{name: "idle"}
+	e := NewExporter(discard(), ScheduledJob{Job: job, Interval: time.Second}, ScheduledJob{Job: idle, Interval: time.Second})
+	check := func(name string, runs, failures float64) {
+		t.Helper()
+		got := gather(t, e)
+		want(t, got, `zfs_exporter_collector_runs_total{collector="`+name+`"}`, runs)
+		want(t, got, `zfs_exporter_collector_failures_total{collector="`+name+`"}`, failures)
+	}
+	check("job", 0, 0)
+
+	job.fail.Store(true)
+	e.run(context.Background(), e.schedules[0])
+	e.run(context.Background(), e.schedules[0])
+	check("job", 2, 2)
+
+	job.fail.Store(false)
+	e.run(context.Background(), e.schedules[0])
+	check("job", 3, 2)
+	check("idle", 0, 0)
+}
+
 func TestExporterTimeout(t *testing.T) {
 	slow := &fakeJob{name: "slow", delay: time.Minute}
 	e := NewExporter(discard(), ScheduledJob{Job: slow, Interval: time.Second, Timeout: 50 * time.Millisecond})
@@ -75,7 +101,9 @@ func TestExporterTimeout(t *testing.T) {
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("timeout not applied")
 	}
-	want(t, gather(t, e), `zfs_exporter_collector_up{collector="slow"}`, 0)
+	got := gather(t, e)
+	want(t, got, `zfs_exporter_collector_up{collector="slow"}`, 0)
+	want(t, got, `zfs_exporter_collector_failures_total{collector="slow"}`, 1)
 }
 
 func TestExporterStartStop(t *testing.T) {

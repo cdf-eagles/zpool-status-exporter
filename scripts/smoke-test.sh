@@ -201,6 +201,8 @@ if [ -n "$run_as" ]; then
 fi
 
 check zpool_status_exporter_build_info 1
+check zfs_exporter_collector_runs_total positive 'collector="pool"'
+check zfs_exporter_collector_failures_total 0 'collector="pool"'
 check zfs_pool_state 1 "$pool_label" 'state="ONLINE"'
 check zfs_pool_size_bytes positive "$pool_label"
 check zfs_pool_allocated_bytes positive "$pool_label"

@@ -16,6 +16,10 @@ var (
 		"Duration of the last run of a collector.", "collector")
 	collectorLastSuccess = gauge("exporter_collector_last_success_timestamp_seconds",
 		"Unix time of the last successful run of a collector.", "collector")
+	collectorRuns = counter("exporter_collector_runs_total",
+		"Finished runs of a collector, failed ones included, since the exporter started.", "collector")
+	collectorFailures = counter("exporter_collector_failures_total",
+		"Failed runs of a collector since the exporter started.", "collector")
 )
 
 // Job collects one group of metrics.
@@ -40,6 +44,8 @@ type schedule struct {
 	ok          bool
 	duration    time.Duration
 	lastSuccess time.Time
+	runs        float64
+	failures    float64
 }
 
 // Exporter runs jobs in the background and serves their latest results as a
@@ -115,8 +121,10 @@ func (e *Exporter) run(ctx context.Context, s *schedule) {
 	defer s.mu.Unlock()
 	s.ran = true
 	s.duration = elapsed
+	s.runs++
 	if err != nil {
 		s.ok = false
+		s.failures++
 		s.metrics = nil
 		e.logger.Warn("collector failed", "collector", s.Job.Name(), "duration", elapsed, "err", err)
 		return
@@ -134,12 +142,14 @@ func (e *Exporter) Describe(chan<- *prometheus.Desc) {}
 // Collect implements prometheus.Collector.
 func (e *Exporter) Collect(ch chan<- prometheus.Metric) {
 	for _, s := range e.schedules {
+		name := s.Job.Name()
 		s.mu.Lock()
 		for _, m := range s.metrics {
 			ch <- m
 		}
+		ch <- prometheus.MustNewConstMetric(collectorRuns.desc, prometheus.CounterValue, s.runs, name)
+		ch <- prometheus.MustNewConstMetric(collectorFailures.desc, prometheus.CounterValue, s.failures, name)
 		if s.ran {
-			name := s.Job.Name()
 			ch <- prometheus.MustNewConstMetric(collectorUp.desc, prometheus.GaugeValue, boolFloat(s.ok), name)
 			ch <- prometheus.MustNewConstMetric(collectorDuration.desc, prometheus.GaugeValue, s.duration.Seconds(), name)
 			if !s.lastSuccess.IsZero() {

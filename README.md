@@ -113,7 +113,11 @@ and its series goes with it. Alert on the newest test of any type, as
 each collector. A failed run removes that collector's metrics until it next
 succeeds, so while the pool collector fails no rule on a pool or vdev series
 can fire; `ZfsPoolCollectorFailing` in `examples/alerts.yml` is the critical
-alert for that case.
+alert for that case. Each of these gauges describes only the last run,
+so a failure between two scrapes can go unseen.
+`zfs_exporter_collector_runs_total` and
+`zfs_exporter_collector_failures_total` count every run and every failed run
+from zero at start, and `ZfsExporterCollectorFlapping` alerts on their ratio.
 
 ## Labels and joins
 
@@ -168,7 +172,9 @@ is installed by the packages.
 | `zfs_dataset_written_since_snapshot_bytes` | gauge | `pool`, `dataset`, `type` | Data written since the latest snapshot. |
 | `zfs_disk_info` | gauge | `disk`, `model`, `serial`, `wwn` | Disk identity from the operating system; always 1. |
 | `zfs_exporter_collector_duration_seconds` | gauge | `collector` | Duration of the last run of a collector. |
+| `zfs_exporter_collector_failures_total` | counter | `collector` | Failed runs of a collector since the exporter started. |
 | `zfs_exporter_collector_last_success_timestamp_seconds` | gauge | `collector` | Unix time of the last successful run of a collector. |
+| `zfs_exporter_collector_runs_total` | counter | `collector` | Finished runs of a collector, failed ones included, since the exporter started. |
 | `zfs_exporter_collector_up` | gauge | `collector` | Whether the last run of a collector succeeded (1) or failed (0). |
 | `zfs_pool_allocated_bytes` | gauge | `pool` | Space allocated in the pool. |
 | `zfs_pool_capacity_ratio` | gauge | `pool` | Fraction of the pool allocated (0 to 1). |

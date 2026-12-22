@@ -92,3 +92,13 @@ groups:
           severity: warning
         annotations:
           summary: "zpool-status-exporter collector {{ $labels.collector }} on {{ $labels.instance }} is failing"
+
+      - alert: ZfsExporterCollectorFlapping
+        expr: >-
+          increase(zfs_exporter_collector_failures_total[1h])
+            / increase(zfs_exporter_collector_runs_total[1h]) > 0.25
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the runs of zpool-status-exporter collector {{ $labels.collector }} on {{ $labels.instance }} fail"
