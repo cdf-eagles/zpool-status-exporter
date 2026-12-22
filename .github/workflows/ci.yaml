@@ -223,7 +223,19 @@ jobs:
           zpool version
 
       - name: Run the exporter against a file-backed pool
-        run: sudo sh scripts/smoke-test.sh "${RUNNER_TEMP}/zpool-status-exporter" "${RUNNER_TEMP}/smoke"
+        run: sudo sh scripts/smoke-test.sh "${RUNNER_TEMP}/zpool-status-exporter" "${RUNNER_TEMP}/smoke/root"
+
+      - name: Create the unprivileged account from the sysusers.d file
+        run: |
+          set -euo pipefail
+          sudo systemd-sysusers packaging/linux/zpool-status-exporter.sysusers
+          id zpool_status_exporter
+          sudo install -m 0755 "${RUNNER_TEMP}/zpool-status-exporter" /usr/local/bin/zpool-status-exporter
+
+      - name: Run the exporter against a file-backed pool as the unprivileged account
+        run: >-
+          sudo SMOKE_TEST_USER=zpool_status_exporter
+          sh scripts/smoke-test.sh /usr/local/bin/zpool-status-exporter "${RUNNER_TEMP}/smoke/unprivileged"
 
       - name: Upload the metrics and the captured command output
         if: ${{ !cancelled() }}
@@ -257,7 +269,9 @@ jobs:
           mkdir -p build
           CGO_ENABLED=0 GOOS=freebsd GOARCH=amd64 go build -trimpath -o build/zpool-status-exporter-freebsd-amd64 ./cmd/zpool-status-exporter
 
-      - name: Run the exporter against a file-backed pool in a FreeBSD virtual machine
+      # The package holds placeholder license texts; the release collects the
+      # real ones.
+      - name: Test the exporter, its package, and its rc script in a FreeBSD virtual machine
         uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915  # v1.6.1
         with:
           release: ${{ matrix.release }}
@@ -266,7 +280,14 @@ jobs:
             set -eu
             kldload -n zfs
             chmod 0755 build/zpool-status-exporter-freebsd-amd64
-            sh scripts/smoke-test.sh build/zpool-status-exporter-freebsd-amd64 build/smoke
+            sh scripts/smoke-test.sh build/zpool-status-exporter-freebsd-amd64 build/smoke/root
+            mkdir -p build/licenses-test/third_party/go
+            cp LICENSE build/licenses-test/LICENSE
+            cp LICENSE build/licenses-test/third_party/go/LICENSE
+            sh packaging/freebsd/build-pkg.sh 0.0.0 build/zpool-status-exporter-freebsd-amd64 build/licenses-test build/pkg
+            sh packaging/test/check-freebsd-pkg.sh build/pkg/zpool-status-exporter-0.0.0.pkg
+            install -m 0555 build/zpool-status-exporter-freebsd-amd64 /usr/local/bin/zpool-status-exporter-smoke
+            SMOKE_TEST_USER=zpool_status_exporter sh scripts/smoke-test.sh /usr/local/bin/zpool-status-exporter-smoke build/smoke/unprivileged
 
       - name: Upload the metrics and the captured command output
         if: ${{ !cancelled() }}

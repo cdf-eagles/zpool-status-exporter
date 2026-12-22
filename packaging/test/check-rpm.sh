@@ -25,6 +25,8 @@ grep -q ': digests signatures OK$' /tmp/checksig
 dnf install -y --setopt=tsflags= "${rpm}"
 for f in /usr/bin/zpool-status-exporter \
     /usr/lib/systemd/system/zpool-status-exporter.service \
+    /usr/lib/systemd/system/zpool-status-exporter-unprivileged.service \
+    /usr/lib/sysusers.d/zpool-status-exporter.conf \
     /etc/sysconfig/zpool-status-exporter \
     /usr/share/man/man8/zpool-status-exporter.8.gz \
     /usr/share/licenses/zpool-status-exporter/LICENSE \
@@ -35,6 +37,10 @@ for f in /usr/bin/zpool-status-exporter \
         exit 1
     fi
 done
+if ! getent passwd zpool_status_exporter > /dev/null || ! getent group zpool_status_exporter > /dev/null; then
+    echo "the package did not create the zpool_status_exporter user and group" >&2
+    exit 1
+fi
 reported=$(zpool-status-exporter --version 2>&1 | head -n 1)
 case ${reported} in
     "zpool-status-exporter, version ${version} "*) ;;

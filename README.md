@@ -18,9 +18,12 @@ are tested against synthesized data only, not against a live host.
 - OpenZFS 2.3 or later (the exporter reads `zpool status -j` and
   `zpool list -j`). FreeBSD 15.1 ships OpenZFS 2.4.
 - smartmontools 7 or later for the SMART collector.
-- Root privileges: `smartctl` needs raw disk access. Every other command works
-  unprivileged, so disable the SMART collector (`--no-collector.smart`) to run
-  as an ordinary user.
+- Root privileges for the SMART collector only: `smartctl` needs raw disk
+  access. Every other command works unprivileged, and the packages create a
+  `zpool_status_exporter` user to run the exporter without SMART data: set
+  `sysrc zpool_status_exporter_smart=NO` on FreeBSD, or enable
+  `zpool-status-exporter-unprivileged` in place of `zpool-status-exporter` on
+  Linux.
 
 ## Install
 
@@ -43,7 +46,9 @@ are tested against synthesized data only, not against a live host.
   releases. Either way, enable and start the exporter with
   `sysrc zpool_status_exporter_enable=YES` and
   `service zpool_status_exporter start`, and set extra flags with
-  `sysrc zpool_status_exporter_args="..."`.
+  `sysrc zpool_status_exporter_args="..."`. The package creates the
+  `zpool_status_exporter` user and group with number 710, or the next free
+  number where 710 is taken.
 - Linux (x86_64) with dnf: Red Hat Enterprise Linux (RHEL) 9 or 10, its
   rebuilds such as Rocky Linux and AlmaLinux, and Fedora install the RPM (Red
   Hat Package Manager) package from the account's package repository,
@@ -59,7 +64,10 @@ are tested against synthesized data only, not against a live host.
   fingerprint against the one in the
   [packages README](https://github.com/cdf-eagles/packages#keys) before
   accepting. Edit `/etc/sysconfig/zpool-status-exporter`, then
-  `systemctl enable --now zpool-status-exporter`. The same signed package is
+  `systemctl enable --now zpool-status-exporter`, or
+  `systemctl enable --now zpool-status-exporter-unprivileged` to run without
+  SMART data as the `zpool_status_exporter` user the package creates; the two
+  units share the configuration file and conflict with each other. The same signed package is
   attached to each GitHub release; its public key is
   `packaging/packages-signing.asc`.
 
@@ -280,7 +288,10 @@ creates a mirror of two files, writes to a dataset, scrubs the pool, starts
 the exporter, and checks that every collector except smart succeeds and that
 the metrics describe the pool. The `Smoke test on FreeBSD` jobs run it in
 FreeBSD 15.1 and 15.2 virtual machines, and `Smoke test on Linux` on the
-runner with the distribution's OpenZFS package. Each job uploads the metrics and the command
+runner with the distribution's OpenZFS package. Every job runs it twice, as
+root and as the `zpool_status_exporter` user. The FreeBSD jobs also build the
+package, install it, and start the exporter through its rc script in both
+modes (`packaging/test/check-freebsd-pkg.sh`). Each job uploads the metrics and the command
 output the collectors read as an artifact. To run it by hand, as root, on a
 host with OpenZFS 2.3 or later:
 

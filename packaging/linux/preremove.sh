@@ -6,8 +6,10 @@ set -e
 case "${1:-}" in
     0 | remove)
         if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-            systemctl stop zpool-status-exporter.service || true
-            systemctl disable zpool-status-exporter.service || true
+            for unit in zpool-status-exporter.service zpool-status-exporter-unprivileged.service; do
+                systemctl stop "${unit}" || true
+                systemctl disable "${unit}" || true
+            done
         fi
         ;;
 esac
