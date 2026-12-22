@@ -137,11 +137,17 @@ zfs_smart_temperature_celsius * on (device) group_left (disk) zfs_smart_device_i
 (time() - zfs_pool_scan_end_time_seconds) / 86400
 ```
 
-`examples/alerts.yml` holds example Prometheus alerting rules, and
+`examples/alerts.yml` holds example Prometheus alerting rules (their limits are
+examples too), `examples/alerts_test.yml` holds unit tests for them, and
 `examples/grafana-dashboard.json` is an example Grafana dashboard (pools,
 vdevs, I/O, ARC, SMART, datasets, and collector health) to import with
-Grafana's dashboard import, choosing a Prometheus data source. Neither file
-is installed by the packages.
+Grafana's dashboard import, choosing a Prometheus data source. The packages
+install none of these files. After changing a rule, run:
+
+```sh
+promtool check rules examples/alerts.yml
+promtool test rules examples/alerts_test.yml
+```
 
 ![The example Grafana dashboard: pool health, capacity, fragmentation, scrub age, and pool I/O](docs/images/grafana-dashboard.png)
 

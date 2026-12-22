@@ -1,0 +1,233 @@
+---
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: a message on an ONLINE pool alerts, and a DEGRADED pool is left to ZfsPoolNotOnline
+    interval: 1m
+    input_series:
+      - series: 'zfs_pool_needs_attention{instance="a", pool="notice"}'
+        values: '1x60'
+      - series: 'zfs_pool_state{instance="a", pool="notice", state="ONLINE"}'
+        values: '1x60'
+      - series: 'zfs_pool_needs_attention{instance="a", pool="degraded"}'
+        values: '1x60'
+      - series: 'zfs_pool_state{instance="a", pool="degraded", state="ONLINE"}'
+        values: '0x60'
+      - series: 'zfs_pool_needs_attention{instance="a", pool="quiet"}'
+        values: '0x60'
+      - series: 'zfs_pool_state{instance="a", pool="quiet", state="ONLINE"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ZfsPoolNeedsAttention
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ZfsPoolNeedsAttention
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, pool: notice}
+            exp_annotations:
+              summary: "ZFS pool notice on a is ONLINE, but zpool status prints a message for it"
+
+  # A smartctl run that times out exports zfs_smart_device_up and nothing else.
+  - name: an unreadable device alerts, with or without a standby series, and a sleeping one does not
+    interval: 1m
+    input_series:
+      - series: 'zfs_smart_device_up{instance="a", device="da0"}'
+        values: '0x60'
+      - series: 'zfs_smart_device_up{instance="a", device="da1"}'
+        values: '0x60'
+      - series: 'zfs_smart_device_standby{instance="a", device="da1"}'
+        values: '0x60'
+      - series: 'zfs_smart_device_up{instance="a", device="da2"}'
+        values: '0x60'
+      - series: 'zfs_smart_device_standby{instance="a", device="da2"}'
+        values: '1x60'
+      - series: 'zfs_smart_device_up{instance="a", device="da3"}'
+        values: '1x60'
+      - series: 'zfs_smart_device_standby{instance="a", device="da3"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: SmartDeviceUnreadable
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: SmartDeviceUnreadable
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: da0}
+            exp_annotations:
+              summary: "smartctl cannot read device da0 on a, so its SMART alerts cannot fire"
+          - exp_labels: {severity: warning, instance: a, device: da1}
+            exp_annotations:
+              summary: "smartctl cannot read device da1 on a, so its SMART alerts cannot fire"
+
+  - name: a removed disk alerts for a day, and a renamed, unreadable, or present one does not
+    interval: 1m
+    input_series:
+      - series: 'zfs_exporter_collector_up{instance="a", collector="smart"}'
+        values: '1x1800'
+      - series: 'zfs_smart_device_info{instance="a", device="da0", model="M", serial="PRESENT"}'
+        values: '1x1800'
+      - series: 'zfs_smart_device_info{instance="a", device="da1", model="M", serial="REMOVED"}'
+        values: '1x60 _x1740'
+      - series: 'zfs_smart_device_info{instance="a", device="da2", model="M", serial="RENAMED"}'
+        values: '1x60 _x1740'
+      - series: 'zfs_smart_device_info{instance="a", device="da3", model="M", serial="RENAMED"}'
+        values: '_x60 1x1740'
+      - series: 'zfs_smart_device_info{instance="a", device="da4", model="M", serial="UNREADABLE"}'
+        values: '1x60 _x1740'
+      - series: 'zfs_smart_device_up{instance="a", device="da4"}'
+        values: '1x60 0x1740'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: SmartDeviceVanished
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: SmartDeviceVanished
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: da1, model: M, serial: REMOVED}
+            exp_annotations:
+              summary: "Disk M with serial number REMOVED, last seen as da1, is gone from a"
+      - eval_time: 26h
+        alertname: SmartDeviceVanished
+        exp_alerts: []
+
+  - name: a stopped exporter and a failing smart collector take every disk's series away without an alert
+    interval: 1m
+    input_series:
+      - series: 'zfs_exporter_collector_up{instance="stopped", collector="smart"}'
+        values: '1x60 _x120'
+      - series: 'zfs_smart_device_info{instance="stopped", device="da0", model="M", serial="S1"}'
+        values: '1x60 _x120'
+      - series: 'zfs_exporter_collector_up{instance="failing", collector="smart"}'
+        values: '1x60 0x120'
+      - series: 'zfs_smart_device_info{instance="failing", device="da0", model="M", serial="S2"}'
+        values: '1x60 _x120'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: SmartDeviceVanished
+        exp_alerts: []
+
+  - name: NVMe devices have a higher temperature limit than other disks
+    interval: 1m
+    input_series:
+      - series: 'zfs_smart_temperature_celsius{instance="a", device="da0"}'
+        values: '55x60'
+      - series: 'zfs_smart_temperature_celsius{instance="a", device="da1"}'
+        values: '56x60'
+      - series: 'zfs_smart_temperature_celsius{instance="a", device="nvme0"}'
+        values: '75x60'
+      - series: 'zfs_smart_temperature_celsius{instance="a", device="nvme1"}'
+        values: '76x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: SmartTemperatureHigh
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: SmartTemperatureHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: da1}
+            exp_annotations:
+              summary: "SMART device da1 on a is at 56 degrees Celsius"
+          - exp_labels: {severity: warning, instance: a, device: nvme1}
+            exp_annotations:
+              summary: "SMART device nvme1 on a is at 76 degrees Celsius"
+
+  - name: NVMe spare capacity within ten points of the drive's threshold alerts, and an unused spare never does
+    interval: 1m
+    input_series:
+      - series: 'zfs_smart_nvme_available_spare{instance="a", device="nvme0"}'
+        values: '20x10'
+      - series: 'zfs_smart_nvme_available_spare_threshold{instance="a", device="nvme0"}'
+        values: '10x10'
+      - series: 'zfs_smart_nvme_available_spare{instance="a", device="nvme1"}'
+        values: '19x10'
+      - series: 'zfs_smart_nvme_available_spare_threshold{instance="a", device="nvme1"}'
+        values: '10x10'
+      - series: 'zfs_smart_nvme_available_spare{instance="a", device="nvme2"}'
+        values: '100x10'
+      - series: 'zfs_smart_nvme_available_spare_threshold{instance="a", device="nvme2"}'
+        values: '99x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NvmeSpareLow
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: nvme1}
+            exp_annotations:
+              summary: "NVMe device nvme1 on a has 19% of its spare capacity left"
+
+  - name: NVMe wear alerts from 90 percent
+    interval: 1m
+    input_series:
+      - series: 'zfs_smart_nvme_percentage_used{instance="a", device="nvme0"}'
+        values: '89x10'
+      - series: 'zfs_smart_nvme_percentage_used{instance="a", device="nvme1"}'
+        values: '90x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NvmeWearHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: nvme1}
+            exp_annotations:
+              summary: "NVMe device nvme1 on a has used 90% of its rated endurance"
+
+  - name: a new error log entry alerts, and a disk swapped for one with fewer entries does not
+    interval: 1m
+    input_series:
+      - series: 'zfs_smart_error_log_entries{instance="a", device="grown"}'
+        values: '3x60 4x60'
+      - series: 'zfs_smart_error_log_entries{instance="a", device="swapped"}'
+        values: '91x60 2x60'
+      - series: 'zfs_smart_error_log_entries{instance="a", device="steady"}'
+        values: '91x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: SmartErrorLogGrowing
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: grown}
+            exp_annotations:
+              summary: "The SMART error log of grown gained entries in the last day"
+
+  - name: a collector that fails every other run alerts
+    interval: 1m
+    input_series:
+      - series: 'zfs_exporter_collector_runs_total{instance="a", collector="pool"}'
+        values: '0+6x240'
+      - series: 'zfs_exporter_collector_failures_total{instance="a", collector="pool"}'
+        values: '0+3x240'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ZfsExporterCollectorFlapping
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ZfsExporterCollectorFlapping
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, collector: pool}
+            exp_annotations:
+              summary: "50% of the runs of zpool-status-exporter collector pool on a fail"
+
+  - name: three failures in an hour of 360 runs, one failure at start, and a collector that never runs do not alert
+    interval: 1m
+    input_series:
+      - series: 'zfs_exporter_collector_runs_total{instance="a", collector="pool"}'
+        values: '0+6x240'
+      - series: 'zfs_exporter_collector_failures_total{instance="a", collector="pool"}'
+        values: '0x20 1x20 2x20 3x180'
+      - series: 'zfs_exporter_collector_runs_total{instance="a", collector="smart"}'
+        values: '0 1x9 2x9 3x9 4x9 5x9 6x9 7x9 8x9 9x9 10x9 11x9 12x9 13x9'
+      - series: 'zfs_exporter_collector_failures_total{instance="a", collector="smart"}'
+        values: '0 1x130'
+      - series: 'zfs_exporter_collector_runs_total{instance="a", collector="never"}'
+        values: '0x240'
+      - series: 'zfs_exporter_collector_failures_total{instance="a", collector="never"}'
+        values: '0x240'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: ZfsExporterCollectorFlapping
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ZfsExporterCollectorFlapping
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ZfsExporterCollectorFlapping
+        exp_alerts: []

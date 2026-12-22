@@ -47,8 +47,10 @@ repository and are not repeated here.
 - Gates before staging: `go test -race ./...` (coverage at least 90 percent),
   `golangci-lint run ./...` for `GOOS=linux` and `GOOS=freebsd` with the
   committed `.golangci.yml`, `go tool -modfile=ci/tools/go.mod govulncheck ./...`,
-  `shellcheck -s sh` on every shell script, `yamllint .`, `actionlint`, and
-  `pre-commit run --all-files`.
+  `shellcheck -s sh` on every shell script, `yamllint .`, `actionlint`,
+  `pre-commit run --all-files`, and, for the example alerting rules,
+  `promtool check rules examples/alerts.yml` and
+  `promtool test rules examples/alerts_test.yml`.
   golangci-lint must be built with the Go version in `go.mod`.
 - CI tool versions live in `ci/requirements.txt`, `.pre-commit-config.yaml`,
   and `ci/tools/go.mod`, where Dependabot updates them; never pin one in a
