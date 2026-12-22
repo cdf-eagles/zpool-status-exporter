@@ -10,6 +10,14 @@ groups:
         annotations:
           summary: "ZFS pool {{ $labels.pool }} on {{ $labels.instance }} is not ONLINE"
 
+      - alert: ZfsPoolCollectorFailing
+        expr: zfs_exporter_collector_up{collector="pool"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "zpool-status-exporter cannot read pool state on {{ $labels.instance }}, so its pool and vdev alerts cannot fire"
+
       - alert: ZfsVdevErrors
         expr: >-
           (zfs_vdev_read_errors + zfs_vdev_write_errors + zfs_vdev_checksum_errors) > 0
@@ -78,7 +86,7 @@ groups:
           summary: "SMART device {{ $labels.device }} on {{ $labels.instance }} has had no self-test in the last 7 days"
 
       - alert: ZfsExporterCollectorFailing
-        expr: zfs_exporter_collector_up == 0
+        expr: zfs_exporter_collector_up{collector!="pool"} == 0
         for: 15m
         labels:
           severity: warning
