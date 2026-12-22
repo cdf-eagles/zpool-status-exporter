@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - The SMART collector scans for devices again on the first run after a disk is added, removed, or replaced, so a hot-swapped disk exports SMART data within one collection interval (10 minutes by default) instead of up to six hours later, and a removed disk's series end as soon. A change is a different disk name or serial number in the operating system's inventory; ZFS volumes and a failed inventory read do not count. Found internally from backlog item 823.
   - Added `zfs_exporter_collector_failures_total` and `zfs_exporter_collector_runs_total`, which count each collector's failed runs and all its runs since the exporter started. `zfs_exporter_collector_up` shows only the last run, so a failure between two scrapes was never recorded. Found internally from backlog item 822.
   - `examples/alerts.yml` gains `ZfsExporterCollectorFlapping`, a warning when more than a quarter of a collector's runs fail for an hour. A collector that fails every other run fired no rule before, because each failing rule needs an unbroken failure. Found internally from backlog item 822.
   - The Linux smoke test in continuous integration (CI) no longer fails at random with "Permission denied the ZFS utilities must be run as root.": it applies the OpenZFS package's device rule to `/dev/zfs` after loading the module, because systemd-udevd can load the module's device before it reads a rule installed a moment earlier. Found internally from backlog item 821.

@@ -223,15 +223,38 @@ type smartJob struct {
 	logger     *slog.Logger
 
 	// The device scan opens every device and can wake sleeping disks, so
-	// its result is reused for scanMaxAge.
-	scanMaxAge time.Duration
-	now        func() time.Time
-	targets    []smartTarget
-	scannedAt  time.Time
+	// its result is reused for scanMaxAge or until the disk inventory
+	// changes.
+	scanMaxAge    time.Duration
+	now           func() time.Time
+	targets       []smartTarget
+	scannedAt     time.Time
+	scanInventory string
 }
 
 // defaultScanMaxAge is how long a smartctl --scan-open result is reused.
 const defaultScanMaxAge = 6 * time.Hour
+
+// zvolName matches ZFS volumes on Linux, which lsblk lists as disks.
+var zvolName = regexp.MustCompile(`^zd[0-9]+$`)
+
+// inventoryKey identifies a set of disks by name and serial number. It
+// leaves out ZFS volumes, and is empty when no disk is known.
+func inventoryKey(disks map[string]Disk) string {
+	var b strings.Builder
+	for _, name := range sortedKeys(disks) {
+		if !zvolName.MatchString(name) {
+			b.WriteString(name + "\x00" + disks[name].Serial + "\n")
+		}
+	}
+	return b.String()
+}
+
+// sameInventory reports whether key names the disks of the last scan. An
+// empty key means that the inventory could not be read, not that it changed.
+func (j *smartJob) sameInventory(key string) bool {
+	return key == "" || key == j.scanInventory
+}
 
 func (j *smartJob) scan(ctx context.Context, disks map[string]Disk) ([]smartTarget, error) {
 	now := time.Now
@@ -242,7 +265,8 @@ func (j *smartJob) scan(ctx context.Context, disks map[string]Disk) ([]smartTarg
 	if maxAge == 0 {
 		maxAge = defaultScanMaxAge
 	}
-	if len(j.targets) > 0 && now().Sub(j.scannedAt) < maxAge {
+	inventory := inventoryKey(disks)
+	if len(j.targets) > 0 && now().Sub(j.scannedAt) < maxAge && j.sameInventory(inventory) {
 		return j.targets, nil
 	}
 	res, err := j.runCmd(ctx, "--scan-open")
@@ -253,7 +277,7 @@ func (j *smartJob) scan(ctx context.Context, disks map[string]Disk) ([]smartTarg
 	if len(targets) == 0 {
 		return nil, errors.New("smartctl --scan-open found no disks")
 	}
-	j.targets, j.scannedAt = targets, now()
+	j.targets, j.scannedAt, j.scanInventory = targets, now(), inventory
 	return targets, nil
 }
 

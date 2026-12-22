@@ -117,34 +117,95 @@ func TestSmartControllerDevices(t *testing.T) {
 	}
 }
 
+func scanCount(f *runner.Fake) int {
+	n := 0
+	for _, c := range f.Calls() {
+		if c == cmdScan {
+			n++
+		}
+	}
+	return n
+}
+
 func TestSmartScanIsCached(t *testing.T) {
 	f := freebsdFake(t)
 	now := fixedTime
 	j := newSmartJob(f)
 	j.now = func() time.Time { return now }
-	scans := func() int {
-		n := 0
-		for _, c := range f.Calls() {
-			if c == cmdScan {
-				n++
-			}
-		}
-		return n
-	}
 	for range 3 {
 		if _, err := j.Collect(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if scans() != 1 {
-		t.Fatalf("scans = %d, want 1", scans())
+	if n := scanCount(f); n != 1 {
+		t.Fatalf("scans = %d, want 1", n)
 	}
 	now = now.Add(defaultScanMaxAge)
 	if _, err := j.Collect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if scans() != 2 {
-		t.Fatalf("scans after max age = %d, want 2", scans())
+	if n := scanCount(f); n != 2 {
+		t.Fatalf("scans after max age = %d, want 2", n)
+	}
+}
+
+func TestSmartRescansOnInventoryChange(t *testing.T) {
+	geom := fixture(t, "freebsd/geom-disk-list.txt")
+	before, rest, ok := strings.Cut(geom, "Geom name: ada1\n")
+	_, after, ok2 := strings.Cut(rest, "Geom name: ada2\n")
+	if !ok || !ok2 {
+		t.Fatal("fixture lacks ada1 followed by ada2")
+	}
+	cases := []struct {
+		name  string
+		geom  runner.Response
+		scans int
+	}{
+		{"same disks", runner.Response{Stdout: geom}, 1},
+		{"disk added", runner.Response{Stdout: geom + "\nGeom name: da99\n   ident: SERIAL0099\n"}, 2},
+		{"disk removed", runner.Response{Stdout: before + "Geom name: ada2\n" + after}, 2},
+		{"disk replaced", runner.Response{Stdout: strings.Replace(geom, "ident: SERIAL0003\n", "ident: SERIAL0099\n", 1)}, 2},
+		{"inventory failed", runner.Response{ExitCode: 1}, 1},
+		{"inventory empty", runner.Response{}, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := freebsdFake(t)
+			j := newSmartJob(f)
+			collect(t, j)
+			f.Set(cmdGeom, c.geom)
+			for range 2 {
+				collect(t, j)
+			}
+			if n := scanCount(f); n != c.scans {
+				t.Fatalf("scans = %d, want %d", n, c.scans)
+			}
+		})
+	}
+}
+
+func TestSmartReadsAddedDisk(t *testing.T) {
+	const added = `zfs_smart_device_up{device="da99"}`
+	f := freebsdFake(t)
+	j := newSmartJob(f)
+	absent(t, collect(t, j), added)
+	f.Set(cmdGeom, runner.Response{Stdout: fixture(t, "freebsd/geom-disk-list.txt") + "\nGeom name: da99\n   ident: SERIAL0099\n"})
+	f.Set(cmdScan, runner.Response{Stdout: smallScan + "/dev/da99 -d sat # /dev/da99 [SAT], ATA device\n"})
+	f.Set("smartctl -j -x -n standby -d sat /dev/da99", runner.Response{Stdout: fixture(t, "freebsd/smartctl-x-da29.json"), ExitCode: 64})
+	want(t, collect(t, j), added, 1)
+}
+
+func TestInventoryKeyIgnoresZvols(t *testing.T) {
+	disks := map[string]Disk{"sda": {Serial: "S1"}}
+	key := inventoryKey(disks)
+	disks["zd0"] = Disk{}
+	disks["zd16"] = Disk{}
+	if got := inventoryKey(disks); got != key {
+		t.Fatalf("key with ZFS volumes = %q, want %q", got, key)
+	}
+	disks["sdb"] = Disk{}
+	if inventoryKey(disks) == key {
+		t.Fatal("a disk without a serial number must change the key")
 	}
 }
 
