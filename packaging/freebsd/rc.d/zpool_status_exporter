@@ -11,7 +11,9 @@
 # zpool_status_exporter_enable (bool):          Set to YES to enable the service. Default: NO
 # zpool_status_exporter_listen_address (str):   Address and port to listen on. Default: ":10058"
 # zpool_status_exporter_args (str):             Additional command-line arguments. Default: ""
-# zpool_status_exporter_user (str):             User to run as. Default: root
+# zpool_status_exporter_smart (bool):           Set to NO to turn the SMART collector off. Default: YES
+# zpool_status_exporter_user (str):             User to run as. Default: root, or
+#                                               zpool_status_exporter when zpool_status_exporter_smart is NO
 
 . /etc/rc.subr
 
@@ -24,7 +26,14 @@ load_rc_config "${name}"
 : "${zpool_status_exporter_enable:=NO}"
 : "${zpool_status_exporter_listen_address:=:10058}"
 : "${zpool_status_exporter_args:=}"
-: "${zpool_status_exporter_user:=root}"
+: "${zpool_status_exporter_smart:=YES}"
+if checkyesno zpool_status_exporter_smart; then
+    : "${zpool_status_exporter_user:=root}"
+    zpool_status_exporter_smart_arg=""
+else
+    : "${zpool_status_exporter_user:=zpool_status_exporter}"
+    zpool_status_exporter_smart_arg="--no-collector.smart"
+fi
 
 PATH="${PATH}:/sbin:/usr/sbin:/usr/local/sbin:/usr/local/bin"
 export PATH
@@ -33,10 +42,26 @@ export PATH
 # the supervisor, which ends the child as well. -f detaches it from the
 # caller's standard input, output, and error (otherwise `service ... restart`
 # over SSH never returns, because the supervisor keeps the session open); -S
-# still sends the exporter's output to syslog.
-pidfile="/var/run/${name}_supervisor.pid"
-child_pidfile="/var/run/${name}.pid"
+# still sends the exporter's output to syslog. rc.subr(8) starts the command
+# as zpool_status_exporter_user, so the pidfiles are in a directory that user
+# owns.
+piddir="/var/run/${name}"
+pidfile="${piddir}/supervisor.pid"
+child_pidfile="${piddir}/exporter.pid"
+legacy_pidfile="/var/run/${name}_supervisor.pid"
 command="/usr/sbin/daemon"
-command_args="-f -r -S -T ${name} -P ${pidfile} -p ${child_pidfile} -u ${zpool_status_exporter_user} /usr/local/bin/zpool-status-exporter --web.listen-address=${zpool_status_exporter_listen_address} ${zpool_status_exporter_args}"
+command_args="-f -r -S -T ${name} -P ${pidfile} -p ${child_pidfile} /usr/local/bin/zpool-status-exporter --web.listen-address=${zpool_status_exporter_listen_address} ${zpool_status_exporter_smart_arg} ${zpool_status_exporter_args}"
+start_precmd="${name}_prestart"
+
+zpool_status_exporter_prestart()
+{
+    install -d -o "${zpool_status_exporter_user}" -m 0755 "${piddir}"
+}
+
+# An exporter started by an earlier version of this script is found through
+# the pidfile that version wrote.
+if [ ! -f "${pidfile}" ] && [ -f "${legacy_pidfile}" ]; then
+    pidfile="${legacy_pidfile}"
+fi
 
 run_rc_command "$1"

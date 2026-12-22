@@ -16,6 +16,20 @@ errors, scrub and resilver progress, I/O rates and latencies, Adaptive
 Replacement Cache (ARC) and other kernel statistics, dataset space, and
 Self-Monitoring, Analysis and Reporting Technology (SMART) data.
 EOD
+scripts: {
+  "pre-install": <<EOS
+if ! pw groupshow zpool_status_exporter > /dev/null 2>&1; then
+    pw groupadd zpool_status_exporter -g 710 2> /dev/null ||
+        pw groupadd zpool_status_exporter
+fi
+if ! pw usershow zpool_status_exporter > /dev/null 2>&1; then
+    pw useradd zpool_status_exporter -u 710 -g zpool_status_exporter \
+        -c "zpool-status-exporter" -d /nonexistent -s /usr/sbin/nologin 2> /dev/null ||
+        pw useradd zpool_status_exporter -g zpool_status_exporter \
+            -c "zpool-status-exporter" -d /nonexistent -s /usr/sbin/nologin
+fi
+EOS
+}
 messages: [
   {
     type: "install"
@@ -28,6 +42,11 @@ To enable and start the exporter:
 The SMART collector needs smartctl from sysutils/smartmontools:
 
   pkg install smartmontools
+
+Without SMART data the exporter needs no root privileges. To turn the SMART
+collector off and run as the zpool_status_exporter user this package creates:
+
+  sysrc zpool_status_exporter_smart=NO
 
 Metrics are served on port 10058 at /metrics.
 EOM

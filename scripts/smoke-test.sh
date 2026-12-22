@@ -8,7 +8,8 @@
 # Usage: smoke-test.sh <exporter> [<output-directory>]
 #
 # With an output directory, the scraped metrics, the exporter's log, and the
-# command output the collectors read are saved there.
+# command output the collectors read are saved there. With SMOKE_TEST_USER
+# set, the exporter runs as that user, who must be able to execute it.
 
 set -eu
 
@@ -20,6 +21,8 @@ fi
 exporter=$1
 outdir=${2:-}
 port=${SMOKE_TEST_PORT:-19058}
+run_as=${SMOKE_TEST_USER:-}
+listen="--web.listen-address=127.0.0.1:${port}"
 pool="zsesmoke$$"
 url="http://127.0.0.1:${port}"
 collectors="pool iostat arc kstat datasets"
@@ -34,6 +37,9 @@ fail() {
 [ "$(id -u)" -eq 0 ] || fail "must run as root"
 [ -f "$exporter" ] || fail "no exporter at ${exporter}"
 [ -x "$exporter" ] || fail "${exporter} is not executable"
+if [ -n "$run_as" ]; then
+    id "$run_as" > /dev/null 2>&1 || fail "no user ${run_as}"
+fi
 zpool status -j > /dev/null 2>&1 || fail "zpool status -j failed; OpenZFS 2.3 or later is needed"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/zse-smoke.XXXXXX")
@@ -48,6 +54,7 @@ cleanup() {
     if [ -n "$exporter_pid" ]; then
         kill "$exporter_pid" 2> /dev/null || true
         wait "$exporter_pid" 2> /dev/null || true
+        pkill -f -- "$listen" 2> /dev/null || true
     fi
     if [ -n "$outdir" ]; then
         for f in metrics.txt exporter.log; do
@@ -128,8 +135,16 @@ dd if=/dev/urandom of="${work}/mnt/data/file" bs=1048576 count=8 2> /dev/null
 zpool sync "$pool"
 zpool scrub -w "$pool"
 
-"$exporter" --web.listen-address="127.0.0.1:${port}" --no-collector.smart \
-    --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
+if [ -z "$run_as" ]; then
+    "$exporter" "$listen" --no-collector.smart \
+        --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
+elif command -v runuser > /dev/null 2>&1; then
+    runuser -u "$run_as" -- "$exporter" "$listen" --no-collector.smart \
+        --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
+else
+    su -m "$run_as" -c "exec \"${exporter}\" ${listen} --no-collector.smart --collect.interval=1s --collect.dataset-interval=1s" \
+        > "${work}/exporter.log" 2>&1 &
+fi
 exporter_pid=$!
 
 tries=0
@@ -180,6 +195,10 @@ pool_label="pool=\"${pool}\""
 data_label="dataset=\"${pool}/data\""
 
 [ "$(fetch_url "${url}/healthz")" = ok ] || fail "/healthz did not answer ok"
+if [ -n "$run_as" ]; then
+    pgrep -u "$run_as" -f -- "$listen" > /dev/null || fail "the exporter does not run as ${run_as}"
+    echo "ok    the exporter runs as ${run_as}"
+fi
 
 check zpool_status_exporter_build_info 1
 check zfs_pool_state 1 "$pool_label" 'state="ONLINE"'

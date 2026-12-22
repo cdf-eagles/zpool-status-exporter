@@ -59,7 +59,10 @@ repository and are not repeated here.
 - Support scripts are POSIX `sh` and shellcheck-clean; they run on macOS and
   FreeBSD, so no GNU-only options. Python, if ever needed, is 3.12 or later
   with type hints and pylint.
-- The exporter runs as root (smartctl needs raw disk access).
+- The exporter runs as root only for the SMART collector (smartctl needs raw
+  disk access). Without it, it runs as the `zpool_status_exporter` user the
+  packages create: number 710 on FreeBSD when free, allocated by the system on
+  Linux.
 - Packaging: `packaging/freebsd` (rc.d script, manifest, `build-pkg.sh`),
   `packaging/linux` (systemd unit, sysconfig, scriptlets), and
   `packaging/nfpm.yaml` (RPM, signed with the package repository's OpenPGP

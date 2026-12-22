@@ -30,10 +30,12 @@ It serves metrics over Hypertext Transfer Protocol (HTTP) for a Prometheus serve
 FreeBSD is the primary target platform.
 Linux is supported on a best-effort basis.
 .Pp
-The exporter runs as root because Self-Monitoring, Analysis and Reporting Technology (SMART) queries need raw access to disk devices.
+Only Self-Monitoring, Analysis and Reporting Technology (SMART) queries need root privileges, for raw access to disk devices.
 With the
 .Cm smart
-collector disabled, it can run as an unprivileged user.
+collector disabled, the exporter runs as the unprivileged
+.Dq zpool_status_exporter
+user that the packages create.
 .Pp
 Each collector gathers data from the following sources.
 Collectors run in the background at their own interval, and a scrape returns the most recent result.
@@ -252,10 +254,24 @@ The default is
 .It Va zpool_status_exporter_args
 Additional command-line arguments.
 The default is empty.
+.It Va zpool_status_exporter_smart
+Set to
+.Dq NO
+to turn the
+.Cm smart
+collector off.
+The default is
+.Dq YES .
 .It Va zpool_status_exporter_user
 User that runs the exporter.
 The default is
-.Dq root .
+.Dq root ,
+or
+.Dq zpool_status_exporter
+when
+.Va zpool_status_exporter_smart
+is
+.Dq NO .
 .El
 .Pp
 The script runs the exporter under
@@ -270,9 +286,9 @@ with the tag
 Executable on FreeBSD.
 .It Pa /usr/local/etc/rc.d/zpool_status_exporter
 rc script on FreeBSD.
-.It Pa /var/run/zpool_status_exporter.pid
+.It Pa /var/run/zpool_status_exporter/exporter.pid
 Process identifier file of the exporter on FreeBSD.
-.It Pa /var/run/zpool_status_exporter_supervisor.pid
+.It Pa /var/run/zpool_status_exporter/supervisor.pid
 Process identifier file of the
 .Xr daemon 8
 supervisor on FreeBSD.
@@ -282,6 +298,12 @@ Manual page on FreeBSD.
 Executable on Linux.
 .It Pa /usr/lib/systemd/system/zpool-status-exporter.service
 systemd unit on Linux.
+.It Pa /usr/lib/systemd/system/zpool-status-exporter-unprivileged.service
+systemd unit on Linux that runs the exporter without the
+.Cm smart
+collector as the
+.Dq zpool_status_exporter
+user.
 .It Pa /etc/sysconfig/zpool-status-exporter
 Environment file of the systemd unit on Linux.
 .It Pa /usr/share/man/man8/zpool-status-exporter.8.gz

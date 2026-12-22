@@ -1,0 +1,89 @@
+#!/bin/sh
+#
+# Install the FreeBSD package, check its files and its account, start the
+# exporter through its rc script as the unprivileged account and as root,
+# and remove the package. Run as root on FreeBSD with the ZFS module loaded;
+# it changes /etc/rc.conf and removes its changes on exit.
+#
+# Usage: check-freebsd-pkg.sh <package>
+
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "usage: $0 <package>" >&2
+    exit 64
+fi
+
+package=$1
+account=zpool_status_exporter
+preferred_id=710
+address=127.0.0.1:10058
+exporter=/usr/local/bin/zpool-status-exporter
+
+fail() {
+    echo "check-freebsd-pkg: $*" >&2
+    exit 1
+}
+
+cleanup() {
+    status=$?
+    trap - EXIT
+    service zpool_status_exporter onestop > /dev/null 2>&1 || true
+    sysrc -x zpool_status_exporter_smart zpool_status_exporter_listen_address > /dev/null 2>&1 || true
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+[ "$(id -u)" -eq 0 ] || fail "must run as root"
+[ -f "$package" ] || fail "no package at ${package}"
+
+id_was_free=yes
+if pw usershow -u "$preferred_id" > /dev/null 2>&1 || pw groupshow -g "$preferred_id" > /dev/null 2>&1; then
+    id_was_free=no
+fi
+
+pkg add "$package"
+for f in "$exporter" \
+    /usr/local/etc/rc.d/zpool_status_exporter \
+    /usr/local/share/man/man8/zpool-status-exporter.8.gz; do
+    [ -f "$f" ] || fail "not installed: ${f}"
+done
+pw usershow "$account" > /dev/null 2>&1 || fail "the package did not create the user ${account}"
+pw groupshow "$account" > /dev/null 2>&1 || fail "the package did not create the group ${account}"
+echo "account: $(id "$account")"
+if [ "$id_was_free" = yes ] && [ "$(id -u "$account")" -ne "$preferred_id" ]; then
+    fail "${account} did not get the free user number ${preferred_id}"
+fi
+
+# start_and_check <smart: YES or NO> <user expected to run the exporter>
+start_and_check() {
+    sysrc zpool_status_exporter_smart="$1" zpool_status_exporter_listen_address="$address" > /dev/null
+    service zpool_status_exporter onestart
+    tries=0
+    until fetch -q -T 5 -o - "http://${address}/metrics" 2> /dev/null |
+        grep -q '^zfs_exporter_collector_up{collector="arc"} 1$'; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 30 ] || fail "no metrics with zpool_status_exporter_smart=$1"
+        sleep 1
+    done
+    pgrep -u "$2" -f "$exporter" > /dev/null ||
+        fail "the exporter does not run as $2 with zpool_status_exporter_smart=$1"
+    service zpool_status_exporter onestatus
+    service zpool_status_exporter onestop
+    tries=0
+    while pgrep -f "$exporter" > /dev/null; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 15 ] || fail "the exporter is still running after onestop"
+        sleep 1
+    done
+    echo "ok: zpool_status_exporter_smart=$1 runs as $2 and stops"
+}
+
+start_and_check NO "$account"
+start_and_check YES root
+
+pkg delete -y zpool-status-exporter
+[ ! -e "$exporter" ] || fail "${exporter} is still installed after pkg delete"
+pw usershow "$account" > /dev/null 2>&1 || fail "pkg delete removed the user ${account}"
+echo "check-freebsd-pkg: install, account, both run modes, and removal passed"

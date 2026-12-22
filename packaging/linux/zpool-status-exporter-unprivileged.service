@@ -1,0 +1,27 @@
+[Unit]
+Description=Prometheus exporter for ZFS, without SMART data, as an unprivileged user
+Documentation=man:zpool-status-exporter(8) https://github.com/cdf-eagles/zpool-status-exporter
+After=zfs.target
+Conflicts=zpool-status-exporter.service
+
+[Service]
+Type=simple
+User=zpool_status_exporter
+Group=zpool_status_exporter
+EnvironmentFile=-/etc/sysconfig/zpool-status-exporter
+ExecStart=/usr/bin/zpool-status-exporter --no-collector.smart $ZPOOL_STATUS_EXPORTER_ARGS
+Restart=on-failure
+
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

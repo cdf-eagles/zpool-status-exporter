@@ -2,6 +2,7 @@
 Description=Prometheus exporter for ZFS
 Documentation=man:zpool-status-exporter(8) https://github.com/cdf-eagles/zpool-status-exporter
 After=zfs.target
+Conflicts=zpool-status-exporter-unprivileged.service
 
 [Service]
 Type=simple
