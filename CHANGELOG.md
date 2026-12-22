@@ -1,6 +1,8 @@
 # Changelog
 
 - 2026-12-22
+  - On FreeBSD, `service zpool_status_exporter restart` and `stop` work after `zpool_status_exporter_smart` or `zpool_status_exporter_user` changes. The rc script of 1.3.0 sent the stop signal as the new user, which cannot stop an exporter that root started, so an upgrade or a restart with the SMART collector turned off left the old process running as root. Found internally from backlog item 821.
+  - The FreeBSD package test in continuous integration (CI) restarts the exporter in both directions between root and the `zpool_status_exporter` user, and from a process started the way releases before 1.3.0 did. Found internally from backlog item 821.
   - The FreeBSD smoke test jobs in continuous integration (CI) are named for the oldest and the newest supported release instead of 15.1 and 15.2, so they can be required checks on `main` and a FreeBSD release change does not rename them. Found internally from backlog item 821.
   - `examples/alerts.yml` gains six rules: `ZfsPoolNeedsAttention` (zpool status prints a message for an ONLINE pool), `SmartDeviceUnreadable`, `SmartDeviceVanished` (a disk's serial number is gone while the SMART collector works), `SmartTemperatureHigh`, `NvmeSpareLow`, and `NvmeWearHigh`, the last two for NVM Express (NVMe) disks. No rule used those series before. Found internally from backlog item 825.
   - The example alert `SmartErrorLogGrowing` uses `delta()` in place of `increase()`, because the error log count is a gauge: `increase()` took a disk swapped for one with fewer log entries for a counter reset and fired. Found internally from backlog item 825.

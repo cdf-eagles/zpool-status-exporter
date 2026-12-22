@@ -52,10 +52,23 @@ legacy_pidfile="/var/run/${name}_supervisor.pid"
 command="/usr/sbin/daemon"
 command_args="-f -r -S -T ${name} -P ${pidfile} -p ${child_pidfile} /usr/local/bin/zpool-status-exporter --web.listen-address=${zpool_status_exporter_listen_address} ${zpool_status_exporter_smart_arg} ${zpool_status_exporter_args}"
 start_precmd="${name}_prestart"
+stop_cmd="${name}_stop"
 
 zpool_status_exporter_prestart()
 {
     install -d -o "${zpool_status_exporter_user}" -m 0755 "${piddir}"
+}
+
+# rc.subr(8) sends the stop signal as zpool_status_exporter_user, which cannot
+# signal a supervisor that root started before the user changed.
+zpool_status_exporter_stop()
+{
+    if [ -z "${rc_pid}" ]; then
+        echo "${name} is not running."
+        return 1
+    fi
+    echo "Stopping ${name}."
+    kill -TERM "${rc_pid}" && wait_for_pids "${rc_pid}"
 }
 
 # An exporter started by an earlier version of this script is found through
