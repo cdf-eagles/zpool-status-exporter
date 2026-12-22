@@ -92,7 +92,9 @@ collector samples one full interval per run, so its rates cover time without
 gaps. The SMART collector passes `-n standby` so its regular queries do not
 wake a sleeping disk, and it skips enclosure devices that `smartctl
 --scan-open` lists. The device scan itself opens every device and may wake
-disks, so it runs only at start and every six hours.
+disks, so it runs only at start, every six hours, and on the first run after a
+disk is added, removed, or replaced (its name or serial number changes). A
+removed disk's series end with that run.
 
 The SMART collector also reads each disk's self-test log, from the output it
 already fetches. For Advanced Technology Attachment (ATA) and NVM Express
