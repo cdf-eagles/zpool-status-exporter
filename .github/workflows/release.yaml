@@ -237,7 +237,7 @@ jobs:
           path: build/
 
       - name: Build the package in a FreeBSD virtual machine
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b  # v1.6.0
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915  # v1.6.1
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         with:
@@ -357,7 +357,7 @@ jobs:
       # requests write.
       - name: Create a token for the package repository
         id: packages-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
         with:
           client-id: ${{ vars.PACKAGES_APP_CLIENT_ID }}
           private-key: ${{ secrets.PACKAGES_APP_PRIVATE_KEY }}
