@@ -293,13 +293,18 @@ jobs:
           if-no-files-found: warn
 
   smoke-freebsd:
-    name: Smoke test on FreeBSD ${{ matrix.release }}
+    name: Smoke test on FreeBSD (${{ matrix.support }} supported)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # The main ruleset requires the job names, so they hold no release number.
       matrix:
-        release: ["15.1", "15.2"]
+        include:
+          - support: oldest
+            release: "15.1"
+          - support: newest
+            release: "15.2"
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -318,7 +323,7 @@ jobs:
 
       # The package holds placeholder license texts; the release collects the
       # real ones.
-      - name: Test the exporter, its package, and its rc script in a FreeBSD virtual machine
+      - name: Test the exporter, its package, and its rc script in a FreeBSD ${{ matrix.release }} virtual machine
         uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915  # v1.6.1
         with:
           release: ${{ matrix.release }}
