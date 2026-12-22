@@ -1,6 +1,10 @@
 # Changelog
 
 - 2026-12-22
+  - The release builds nfpm, now 2.49.2 in place of 2.49.0, from the continuous integration (CI) tool module `ci/tools/go.mod`, before the package signing key is written, instead of fetching a version named in the workflow while the key is on disk. Dependabot updates it there, and CI scans it with govulncheck. Found internally from backlog item 833.
+  - CI checks the licenses of the modules that its Go tools (govulncheck, go-licenses, and nfpm) link against `ci/allowed-licenses` plus the Mozilla Public License 2.0 (MPL-2.0); the list for the exporter itself is unchanged. Found internally from backlog item 833.
+  - Every release job has a time limit, and no release checkout leaves the job's token in the clone. Found internally from backlog item 834.
+  - CI pins the Snyk command-line tool 1.1310.0 (by version and checksum) in place of 1.1309.1. Found internally from backlog item 839.
   - The packages create a `zpool_status_exporter` user and group, and the exporter can run as that user when the SMART collector is off. On FreeBSD, `sysrc zpool_status_exporter_smart=NO` turns the collector off and makes that user the default; the rc script could not start the exporter as any user but root before, because it wrote the pidfiles in `/var/run`, and they are now in `/var/run/zpool_status_exporter/`. On Linux, the new `zpool-status-exporter-unprivileged` unit does the same and conflicts with `zpool-status-exporter`. With the SMART collector on, the exporter still runs as root. Found internally from backlog item 821.
   - The FreeBSD package asks for user and group number 710, which the ports tree's `UIDs` and `GIDs` files list as free, and takes the next free number where 710 is in use; the RPM package declares the account in a `sysusers.d` file and leaves the number to the system.
   - Continuous integration (CI) runs the smoke test a second time as the `zpool_status_exporter` user on FreeBSD and Linux, and on FreeBSD builds the package, installs it, and starts the exporter through its rc script with the SMART collector off and on (`packaging/test/check-freebsd-pkg.sh`). Found internally from backlog item 821.
