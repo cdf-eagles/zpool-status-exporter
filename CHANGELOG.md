@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - The Linux smoke test in continuous integration (CI) no longer fails at random with "Permission denied the ZFS utilities must be run as root.": it applies the OpenZFS package's device rule to `/dev/zfs` after loading the module, because systemd-udevd can load the module's device before it reads a rule installed a moment earlier. Found internally from backlog item 821.
   - The release builds nfpm, now 2.49.2 in place of 2.49.0, from the continuous integration (CI) tool module `ci/tools/go.mod`, before the package signing key is written, instead of fetching a version named in the workflow while the key is on disk. Dependabot updates it there, and CI scans it with govulncheck. Found internally from backlog item 833.
   - CI checks the licenses of the modules that its Go tools (govulncheck, go-licenses, and nfpm) link against `ci/allowed-licenses` plus the Mozilla Public License 2.0 (MPL-2.0); the list for the exporter itself is unchanged. Found internally from backlog item 833.
   - Every release job has a time limit, and no release checkout leaves the job's token in the clone. Found internally from backlog item 834.
