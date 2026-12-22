@@ -14,7 +14,8 @@ repository and are not repeated here.
   OpenZFS 2.4, so it is parsed as `-Hp` text.
 - Operating-system code sits behind the `collector.Platform` interface. Both
   implementations are untagged so tests and linters cover them on any host;
-  only `DefaultPlatform` uses build tags. Builds use `CGO_ENABLED=0`.
+  only `DefaultPlatform` and `sysctlRaw` in `internal/process` use build
+  tags. Builds use `CGO_ENABLED=0`.
 - Collectors run on schedules in the background; scrapes never run commands.
 - Metric names use the `zfs_` namespace and the Prometheus naming rules (base
   units, `_total` only on counters, ratios from 0 to 1). Register every fixed
@@ -22,7 +23,8 @@ repository and are not repeated here.
   the README table with
   `UPDATE_README=1 go test ./internal/collector -run TestReadmeMetricTable`.
 - Libraries: `prometheus/client_golang`, `prometheus/common`,
-  `prometheus/exporter-toolkit`, and `alecthomas/kingpin/v2`. Keep `go.mod` on
+  `prometheus/exporter-toolkit`, `alecthomas/kingpin/v2`, and
+  `golang.org/x/sys/unix` (FreeBSD's sysctl). Keep `go.mod` on
   the latest stable Go release.
 
 ## Tests

@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - The exporter exports `process_cpu_seconds_total`, `process_resident_memory_bytes`, and `process_start_time_seconds` on FreeBSD, read with getrusage(2) and the `kern.proc.pid` sysctl. The Prometheus client library's process collector reads the Linux process file system (procfs), so it exported nothing there; Linux keeps that collector. Found internally from backlog item 824.
   - The SMART collector scans for devices again on the first run after a disk is added, removed, or replaced, so a hot-swapped disk exports SMART data within one collection interval (10 minutes by default) instead of up to six hours later, and a removed disk's series end as soon. A change is a different disk name or serial number in the operating system's inventory; ZFS volumes and a failed inventory read do not count. Found internally from backlog item 823.
   - Added `zfs_exporter_collector_failures_total` and `zfs_exporter_collector_runs_total`, which count each collector's failed runs and all its runs since the exporter started. `zfs_exporter_collector_up` shows only the last run, so a failure between two scrapes was never recorded. Found internally from backlog item 822.
   - `examples/alerts.yml` gains `ZfsExporterCollectorFlapping`, a warning when more than a quarter of a collector's runs fail for an hour. A collector that fails every other run fired no rule before, because each failing rule needs an unbroken failure. Found internally from backlog item 822.
