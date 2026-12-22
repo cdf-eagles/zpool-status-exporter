@@ -242,6 +242,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zfsutils-linux
           sudo modprobe zfs
+          # systemd-udevd rereads its rules every three seconds at most, so it
+          # can miss the new rule that opens /dev/zfs to every user.
+          sudo udevadm control --reload
+          sudo udevadm trigger --settle --name-match=/dev/zfs
           zpool version
 
       - name: Run the exporter against a file-backed pool
