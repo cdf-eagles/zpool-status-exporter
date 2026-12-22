@@ -34,6 +34,10 @@ repository and are not repeated here.
   fixtures from an assumed format; Linux fixtures are the documented
   exception until a Linux host is available.
 - A new test must fail against the code before the fix.
+- `scripts/smoke-test.sh` runs the built exporter against a file-backed pool,
+  as root; CI runs it in FreeBSD 15.1 and 15.2 virtual machines and on a Linux
+  runner.
+  A metric family the smoke test should hold is added to its checks.
 - A change made for speed or memory is measured with the benchmarks in
   `internal/collector/bench_test.go`: `-benchmem -count 10` before and after,
   compared with benchstat. A parser rewritten for speed keeps a test that

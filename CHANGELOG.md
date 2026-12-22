@@ -1,5 +1,9 @@
 # Changelog
 
+- 2026-12-22
+  - Continuous integration (CI) runs the built exporter against a real ZFS pool: `scripts/smoke-test.sh` creates a file-backed mirror, starts the exporter, and checks that every collector except smart succeeds and that the metrics describe the pool. Jobs run it in FreeBSD 15.1 and 15.2 virtual machines (vmactions/freebsd-vm v1.6.1, the first release with 15.2) and on an Ubuntu 26.04 runner with the distribution's OpenZFS package, the first run of the Linux collectors against real output. Found internally from backlog item 821.
+  - `.github/actionlint.yaml` declares the `ubuntu-26.04` runner label, which actionlint v1.7.12 does not know yet.
+  - `examples/alerts.yml` gains `ZfsPoolCollectorFailing`, a critical alert for a failing pool collector: a failed run exports no pool or vdev series, so `ZfsPoolNotOnline` and the other pool and vdev rules cannot fire while it lasts. `ZfsExporterCollectorFailing` now covers the other collectors. Found internally from backlog item 821.
 - 2026-12-17
   - A final release's pull request on the package repository, `packages`, also adds the FreeBSD package (`zpool-status-exporter-<version>.pkg`), which `packages` now serves from a signed FreeBSD pkg repository, so `pkg install zpool-status-exporter` works and `pkg upgrade` offers each new release; the README's Install section gives the setup. Found internally from backlog item 782.
 - 2026-12-12

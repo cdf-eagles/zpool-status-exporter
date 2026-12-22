@@ -1,0 +1,214 @@
+#!/bin/sh
+#
+# Run the exporter against a real, file-backed ZFS pool and check that every
+# collector except smart succeeds and that the metrics describe the pool.
+# Run as root on FreeBSD or Linux with OpenZFS 2.3 or later. The pool and its
+# backing files are removed on exit.
+#
+# Usage: smoke-test.sh <exporter> [<output-directory>]
+#
+# With an output directory, the scraped metrics, the exporter's log, and the
+# command output the collectors read are saved there.
+
+set -eu
+
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+    echo "usage: $0 <exporter> [<output-directory>]" >&2
+    exit 64
+fi
+
+exporter=$1
+outdir=${2:-}
+port=${SMOKE_TEST_PORT:-19058}
+pool="zsesmoke$$"
+url="http://127.0.0.1:${port}"
+collectors="pool iostat arc kstat datasets"
+exporter_pid=
+failed=0
+
+fail() {
+    echo "smoke-test: $*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || fail "must run as root"
+[ -f "$exporter" ] || fail "no exporter at ${exporter}"
+[ -x "$exporter" ] || fail "${exporter} is not executable"
+zpool status -j > /dev/null 2>&1 || fail "zpool status -j failed; OpenZFS 2.3 or later is needed"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/zse-smoke.XXXXXX")
+if [ -n "$outdir" ]; then
+    mkdir -p "$outdir"
+fi
+metrics="${work}/metrics.txt"
+
+cleanup() {
+    status=$?
+    trap - EXIT
+    if [ -n "$exporter_pid" ]; then
+        kill "$exporter_pid" 2> /dev/null || true
+        wait "$exporter_pid" 2> /dev/null || true
+    fi
+    if [ -n "$outdir" ]; then
+        for f in metrics.txt exporter.log; do
+            if [ -f "${work}/${f}" ]; then
+                cp "${work}/${f}" "${outdir}/${f}"
+            fi
+        done
+    fi
+    if zpool list "$pool" > /dev/null 2>&1; then
+        zpool destroy -f "$pool" || status=1
+    fi
+    rm -rf "$work"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+fetch_url() {
+    if command -v curl > /dev/null 2>&1; then
+        curl -fsS --max-time 10 "$1"
+    else
+        fetch -q -T 10 -o - "$1"
+    fi
+}
+
+# capture <file> <command> [<argument>...]
+capture() {
+    capture_file="${outdir}/$1"
+    shift
+    if "$@" > "$capture_file" 2> "${capture_file}.stderr"; then
+        echo "captured $*"
+    else
+        echo "not captured (exit $?): $*"
+    fi
+}
+
+# The kstat files report a size of zero, so each is read, not copied.
+capture_kstat() {
+    find /proc/spl/kstat/zfs -type f | while read -r kstat_file; do
+        kstat_copy="${outdir}/kstat/${kstat_file#/proc/spl/kstat/zfs/}"
+        mkdir -p "$(dirname "$kstat_copy")"
+        cat "$kstat_file" > "$kstat_copy" 2> /dev/null || true
+    done
+    echo "captured /proc/spl/kstat/zfs"
+}
+
+# check <metric-pattern> <any|positive|number> [<label-text>...]
+# Passes when a sample of the metric holds every label text and its value is
+# anything, above zero, or the number.
+check() {
+    check_metric=$1
+    check_want=$2
+    shift 2
+    check_lines=$(grep -E "^${check_metric}(\\{| )" "$metrics" || true)
+    for check_label in "$@"; do
+        check_lines=$(printf '%s\n' "$check_lines" | grep -F -e "$check_label" || true)
+    done
+    if printf '%s\n' "$check_lines" | awk -v want="$check_want" '
+        NF >= 2 {
+            value = $NF + 0
+            if (want == "any") found = 1
+            else if (want == "positive") { if (value > 0) found = 1 }
+            else if (value == want + 0) found = 1
+        }
+        END { exit found ? 0 : 1 }'; then
+        echo "ok    ${check_metric} ${check_want} $*"
+    else
+        echo "FAIL  ${check_metric} ${check_want} $*"
+        failed=1
+    fi
+}
+
+zpool version
+truncate -s 128M "${work}/disk0" "${work}/disk1"
+zpool create -m "${work}/mnt" "$pool" mirror "${work}/disk0" "${work}/disk1"
+zfs create "${pool}/data"
+dd if=/dev/urandom of="${work}/mnt/data/file" bs=1048576 count=8 2> /dev/null
+zpool sync "$pool"
+zpool scrub -w "$pool"
+
+"$exporter" --web.listen-address="127.0.0.1:${port}" --no-collector.smart \
+    --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
+exporter_pid=$!
+
+tries=0
+while :; do
+    waiting=
+    if fetch_url "${url}/metrics" > "$metrics" 2> /dev/null; then
+        for collector in $collectors; do
+            if ! grep -q "^zfs_exporter_collector_up{collector=\"${collector}\"} 1\$" "$metrics"; then
+                waiting="${waiting} ${collector}"
+            fi
+        done
+    else
+        waiting=" an answer from ${url}/metrics"
+    fi
+    [ -z "$waiting" ] && break
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ] || ! kill -0 "$exporter_pid" 2> /dev/null; then
+        echo "smoke-test: still waiting for:${waiting}" >&2
+        cat "${work}/exporter.log" >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+if [ -n "$outdir" ]; then
+    capture zpool-version.txt zpool version
+    capture zpool-status.json zpool status -j --json-int -p "$pool"
+    capture zpool-list.json zpool list -j --json-int -v "$pool"
+    capture zpool-iostat.txt zpool iostat -Hpvl "$pool"
+    capture zfs-get.txt zfs get -r -Hp -o name,property,value -t filesystem,volume all "$pool"
+    case "$(uname -s)" in
+        FreeBSD)
+            capture sysctl-kstat-zfs.txt sysctl -q kstat.zfs
+            capture geom-disk-list.txt geom disk list
+            capture glabel-status.txt glabel status
+            ;;
+        Linux)
+            capture lsblk.json lsblk -J -p -o NAME,PKNAME,TYPE,MODEL,SERIAL,WWN
+            capture_kstat
+            ;;
+        *)
+            echo "no platform capture for $(uname -s)"
+            ;;
+    esac
+fi
+
+pool_label="pool=\"${pool}\""
+data_label="dataset=\"${pool}/data\""
+
+[ "$(fetch_url "${url}/healthz")" = ok ] || fail "/healthz did not answer ok"
+
+check zpool_status_exporter_build_info 1
+check zfs_pool_state 1 "$pool_label" 'state="ONLINE"'
+check zfs_pool_size_bytes positive "$pool_label"
+check zfs_pool_allocated_bytes positive "$pool_label"
+check zfs_pool_free_bytes positive "$pool_label"
+check zfs_pool_capacity_ratio any "$pool_label"
+check zfs_pool_data_errors 0 "$pool_label"
+check zfs_pool_scan_state 1 "$pool_label" 'function="SCRUB"' 'state="FINISHED"'
+check zfs_pool_scan_end_time_seconds positive "$pool_label"
+check zfs_vdev_state 1 "$pool_label" 'vdev="mirror-0"' 'vdev_type="mirror"' 'state="ONLINE"'
+check zfs_vdev_state 1 "$pool_label" 'vdev_type="file"' 'state="ONLINE"'
+check zfs_vdev_size_bytes positive "$pool_label" 'vdev_type="file"'
+check zfs_vdev_read_errors 0 "$pool_label" 'vdev_type="file"'
+check zfs_pool_read_operations_per_second any "$pool_label"
+check zfs_pool_write_bytes_per_second any "$pool_label"
+check zfs_vdev_write_operations_per_second any "$pool_label" 'vdev="mirror-0"'
+check zfs_arc_size positive
+check zfs_arc_c_max positive
+check zfs_abd_linear_cnt any
+check 'zfs_pool_iostats_[a-z0-9_]+_total' any "$pool_label"
+check zfs_dataset_written_bytes_total positive "$pool_label" "$data_label"
+check zfs_dataset_writes_total positive "$pool_label" "$data_label"
+check zfs_dataset_used_bytes positive "$pool_label" "$data_label" 'type="filesystem"'
+check zfs_dataset_available_bytes positive "$pool_label" "$data_label"
+check zfs_dataset_compress_ratio positive "$pool_label" "$data_label"
+
+if [ "$failed" -ne 0 ]; then
+    cat "${work}/exporter.log" >&2
+    fail "one or more checks failed"
+fi
+echo "smoke-test: every check passed"

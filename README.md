@@ -103,7 +103,9 @@ and its series goes with it. Alert on the newest test of any type, as
 `zfs_exporter_collector_up`, `zfs_exporter_collector_duration_seconds`, and
 `zfs_exporter_collector_last_success_timestamp_seconds` report the health of
 each collector. A failed run removes that collector's metrics until it next
-succeeds.
+succeeds, so while the pool collector fails no rule on a pool or vdev series
+can fire; `ZfsPoolCollectorFailing` in `examples/alerts.yml` is the critical
+alert for that case.
 
 ## Labels and joins
 
@@ -272,6 +274,19 @@ interface, so tests use `runner.Fake`, and the `runner.Exec` tests replace
 `exec.Command` with a helper process. A test keeps the metric table above in
 step with the code; regenerate it with
 `UPDATE_README=1 go test ./internal/collector -run TestReadmeMetricTable`.
+
+CI also runs the built exporter against a real pool: `scripts/smoke-test.sh`
+creates a mirror of two files, writes to a dataset, scrubs the pool, starts
+the exporter, and checks that every collector except smart succeeds and that
+the metrics describe the pool. The `Smoke test on FreeBSD` jobs run it in
+FreeBSD 15.1 and 15.2 virtual machines, and `Smoke test on Linux` on the
+runner with the distribution's OpenZFS package. Each job uploads the metrics and the command
+output the collectors read as an artifact. To run it by hand, as root, on a
+host with OpenZFS 2.3 or later:
+
+```sh
+sudo sh scripts/smoke-test.sh /path/to/zpool-status-exporter
+```
 
 Benchmarks in `internal/collector/bench_test.go` run each collector, a
 scrape, and the parsers over the same captured output. Compare a change with
