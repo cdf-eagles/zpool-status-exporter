@@ -204,7 +204,7 @@ func TestInventoryKeyIgnoresZvols(t *testing.T) {
 		t.Fatalf("key with ZFS volumes = %q, want %q", got, key)
 	}
 	disks["sdb"] = Disk{}
-	if got := inventoryKey(disks); got == key {
+	if inventoryKey(disks) == key {
 		t.Fatal("a disk without a serial number must change the key")
 	}
 }
