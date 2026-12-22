@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - The FreeBSD smoke test jobs in continuous integration (CI) are named for the oldest and the newest supported release instead of 15.1 and 15.2, so they can be required checks on `main` and a FreeBSD release change does not rename them. Found internally from backlog item 821.
   - `examples/alerts.yml` gains six rules: `ZfsPoolNeedsAttention` (zpool status prints a message for an ONLINE pool), `SmartDeviceUnreadable`, `SmartDeviceVanished` (a disk's serial number is gone while the SMART collector works), `SmartTemperatureHigh`, `NvmeSpareLow`, and `NvmeWearHigh`, the last two for NVM Express (NVMe) disks. No rule used those series before. Found internally from backlog item 825.
   - The example alert `SmartErrorLogGrowing` uses `delta()` in place of `increase()`, because the error log count is a gauge: `increase()` took a disk swapped for one with fewer log entries for a counter reset and fired. Found internally from backlog item 825.
   - Continuous integration (CI) checks `examples/alerts.yml` with promtool 3.17.0 and runs its unit tests, `examples/alerts_test.yml`. Found internally from backlog item 825.
