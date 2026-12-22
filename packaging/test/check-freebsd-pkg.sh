@@ -2,7 +2,8 @@
 #
 # Install the FreeBSD package, check its files and its account, start the
 # exporter through its rc script as the unprivileged account and as root,
-# and remove the package. Run as root on FreeBSD with the ZFS module loaded;
+# restart it across a change of that account and after an upgrade, and remove
+# the package. Run as root on FreeBSD with the ZFS module loaded;
 # it changes /etc/rc.conf and removes its changes on exit.
 #
 # Usage: check-freebsd-pkg.sh <package>
@@ -56,20 +57,31 @@ if [ "$id_was_free" = yes ] && [ "$(id -u "$account")" -ne "$preferred_id" ]; th
     fail "${account} did not get the free user number ${preferred_id}"
 fi
 
-# start_and_check <smart: YES or NO> <user expected to run the exporter>
-start_and_check() {
+# configure <smart: YES or NO>
+configure() {
     sysrc zpool_status_exporter_smart="$1" zpool_status_exporter_listen_address="$address" > /dev/null
-    service zpool_status_exporter onestart
+}
+
+# expect_user <user> <case>: the exporter answers, and only that user runs it.
+expect_user() {
     tries=0
     until fetch -q -T 5 -o - "http://${address}/metrics" 2> /dev/null |
         grep -q '^zfs_exporter_collector_up{collector="arc"} 1$'; do
         tries=$((tries + 1))
-        [ "$tries" -lt 30 ] || fail "no metrics with zpool_status_exporter_smart=$1"
+        [ "$tries" -lt 30 ] || fail "no metrics: $2"
         sleep 1
     done
-    pgrep -u "$2" -f "$exporter" > /dev/null ||
-        fail "the exporter does not run as $2 with zpool_status_exporter_smart=$1"
+    pgrep -u "$1" -f "$exporter" > /dev/null || fail "the exporter does not run as $1: $2"
+    for other in root "$account"; do
+        if [ "$other" != "$1" ] && pgrep -u "$other" -f "$exporter" > /dev/null; then
+            fail "an exporter still runs as ${other}: $2"
+        fi
+    done
     service zpool_status_exporter onestatus
+    echo "ok: runs as $1: $2"
+}
+
+stop_and_check() {
     service zpool_status_exporter onestop
     tries=0
     while pgrep -f "$exporter" > /dev/null; do
@@ -77,13 +89,34 @@ start_and_check() {
         [ "$tries" -lt 15 ] || fail "the exporter is still running after onestop"
         sleep 1
     done
-    echo "ok: zpool_status_exporter_smart=$1 runs as $2 and stops"
 }
 
-start_and_check NO "$account"
-start_and_check YES root
+configure NO
+service zpool_status_exporter onestart
+expect_user "$account" "start with SMART off"
+stop_and_check
+
+configure YES
+service zpool_status_exporter onestart
+expect_user root "start with SMART on"
+configure NO
+service zpool_status_exporter onerestart
+expect_user "$account" "restart after SMART is turned off"
+configure YES
+service zpool_status_exporter onerestart
+expect_user root "restart after SMART is turned on"
+stop_and_check
+
+# Releases before 1.3.0 ran the exporter as root with these pidfiles.
+daemon -f -r -S -T zpool_status_exporter -P /var/run/zpool_status_exporter_supervisor.pid \
+    -p /var/run/zpool_status_exporter.pid "$exporter" --web.listen-address="$address"
+expect_user root "started by an earlier release"
+configure NO
+service zpool_status_exporter onerestart
+expect_user "$account" "restart after an upgrade with SMART off"
+stop_and_check
 
 pkg delete -y zpool-status-exporter
 [ ! -e "$exporter" ] || fail "${exporter} is still installed after pkg delete"
 pw usershow "$account" > /dev/null 2>&1 || fail "pkg delete removed the user ${account}"
-echo "check-freebsd-pkg: install, account, both run modes, and removal passed"
+echo "check-freebsd-pkg: install, account, both run modes, restarts between them, an upgrade, and removal passed"
