@@ -127,6 +127,22 @@ check() {
     fi
 }
 
+# check_between <metric> <low> <high>
+# Passes when the metric's value lies in the range.
+check_between() {
+    between_metric=$1
+    between_low=$2
+    between_high=$3
+    if awk -v metric="$between_metric" -v low="$between_low" -v high="$between_high" '
+        $1 == metric { found = ($2 + 0 >= low + 0 && $2 + 0 <= high + 0) }
+        END { exit found ? 0 : 1 }' "$metrics"; then
+        echo "ok    ${between_metric} between ${between_low} and ${between_high}"
+    else
+        echo "FAIL  ${between_metric} between ${between_low} and ${between_high}: $(grep "^${between_metric} " "$metrics" || echo "no sample")"
+        failed=1
+    fi
+}
+
 zpool version
 truncate -s 128M "${work}/disk0" "${work}/disk1"
 zpool create -m "${work}/mnt" "$pool" mirror "${work}/disk0" "${work}/disk1"
@@ -135,6 +151,7 @@ dd if=/dev/urandom of="${work}/mnt/data/file" bs=1048576 count=8 2> /dev/null
 zpool sync "$pool"
 zpool scrub -w "$pool"
 
+started=$(date +%s)
 if [ -z "$run_as" ]; then
     "$exporter" "$listen" --no-collector.smart \
         --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
@@ -168,6 +185,14 @@ while :; do
     fi
     sleep 1
 done
+answered=$(date +%s)
+
+process=$exporter_pid
+if [ -n "$run_as" ]; then
+    process=$(pgrep -o -u "$run_as" -f -- "$listen") || fail "the exporter does not run as ${run_as}"
+fi
+resident_kib=$(ps -o rss= -p "$process" | tr -d ' ')
+[ -n "$resident_kib" ] || fail "ps shows no resident size for process ${process}"
 
 if [ -n "$outdir" ]; then
     capture zpool-version.txt zpool version
@@ -196,11 +221,18 @@ data_label="dataset=\"${pool}/data\""
 
 [ "$(fetch_url "${url}/healthz")" = ok ] || fail "/healthz did not answer ok"
 if [ -n "$run_as" ]; then
-    pgrep -u "$run_as" -f -- "$listen" > /dev/null || fail "the exporter does not run as ${run_as}"
     echo "ok    the exporter runs as ${run_as}"
 fi
 
 check zpool_status_exporter_build_info 1
+# Linux counts processor time in ticks of 10 ms, so it can still be zero.
+if [ "$(uname -s)" = Linux ]; then
+    check process_cpu_seconds_total any
+else
+    check process_cpu_seconds_total positive
+fi
+check_between process_resident_memory_bytes $((resident_kib * 512)) $((resident_kib * 2048))
+check_between process_start_time_seconds $((started - 5)) $((answered + 5))
 check zfs_exporter_collector_runs_total positive 'collector="pool"'
 check zfs_exporter_collector_failures_total 0 'collector="pool"'
 check zfs_pool_state 1 "$pool_label" 'state="ONLINE"'

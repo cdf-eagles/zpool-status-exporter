@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -28,6 +29,7 @@ import (
 	"github.com/prometheus/exporter-toolkit/web/kingpinflag"
 
 	"github.com/cdf-eagles/zpool-status-exporter/internal/collector"
+	"github.com/cdf-eagles/zpool-status-exporter/internal/process"
 	"github.com/cdf-eagles/zpool-status-exporter/internal/runner"
 )
 
@@ -91,11 +93,11 @@ func newApp(stdout, stderr io.Writer) (*kingpin.Application, *options) {
 	return app, o
 }
 
-func newRegistry(exporter prometheus.Collector) (*prometheus.Registry, error) {
+func newRegistry(goos string, exporter prometheus.Collector) (*prometheus.Registry, error) {
 	reg := prometheus.NewRegistry()
 	for _, c := range []prometheus.Collector{
 		collectors.NewGoCollector(),
-		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		process.NewCollector(goos),
 		versioncollector.NewCollector("zpool_status_exporter"),
 		exporter,
 	} {
@@ -160,7 +162,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 
 	exporter := collector.NewExporter(logger, jobs...)
-	reg, err := newRegistry(exporter)
+	reg, err := newRegistry(runtime.GOOS, exporter)
 	if err != nil {
 		logger.Error("registry", "err", err)
 		return 1

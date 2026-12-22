@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -121,7 +122,7 @@ func (oneMetric) Collect(ch chan<- prometheus.Metric) {
 }
 
 func TestHandlers(t *testing.T) {
-	reg, err := newRegistry(oneMetric{})
+	reg, err := newRegistry(runtime.GOOS, oneMetric{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func TestHandlers(t *testing.T) {
 	defer srv.Close()
 
 	body := get(t, srv.URL+"/metrics")
-	for _, s := range []string{"zfs_test_up 1", "zpool_status_exporter_build_info", "go_goroutines"} {
+	for _, s := range []string{"zfs_test_up 1", "zpool_status_exporter_build_info", "go_goroutines", "process_cpu_seconds_total"} {
 		if !strings.Contains(body, s) {
 			t.Fatalf("/metrics lacks %s", s)
 		}
@@ -145,7 +146,7 @@ func TestHandlers(t *testing.T) {
 		t.Fatal("landing page lacks the metrics link")
 	}
 
-	if _, err := newRegistry(oneMetric{}); err != nil {
+	if _, err := newRegistry(runtime.GOOS, oneMetric{}); err != nil {
 		t.Fatal(err)
 	}
 	reg2 := prometheus.NewRegistry()
@@ -156,14 +157,35 @@ func TestHandlers(t *testing.T) {
 }
 
 func TestRegistryRejectsDuplicate(t *testing.T) {
-	if _, err := newRegistry(prometheus.NewGoCollector()); err == nil { //nolint:staticcheck // A duplicate Go collector is the point of the test.
+	if _, err := newRegistry(runtime.GOOS, prometheus.NewGoCollector()); err == nil { //nolint:staticcheck // A duplicate Go collector is the point of the test.
 		t.Fatal("duplicate collector must fail")
+	}
+}
+
+func TestRegistryByOS(t *testing.T) {
+	for _, goos := range []string{"freebsd", "linux"} {
+		reg, err := newRegistry(goos, oneMetric{})
+		if err != nil {
+			t.Fatalf("%s: %v", goos, err)
+		}
+		mux, err := newMux(reg, "/metrics", promslog.NewNopLogger())
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := httptest.NewServer(mux)
+		body := get(t, srv.URL+"/metrics")
+		srv.Close()
+		for _, s := range []string{"zfs_test_up 1", "# TYPE process_cpu_seconds_total counter\nprocess_cpu_seconds_total "} {
+			if !strings.Contains(body, s) {
+				t.Fatalf("%s: /metrics lacks %s", goos, s)
+			}
+		}
 	}
 }
 
 func TestExporterWiring(t *testing.T) {
 	e := collector.NewExporter(nil)
-	if _, err := newRegistry(e); err != nil {
+	if _, err := newRegistry(runtime.GOOS, e); err != nil {
 		t.Fatal(err)
 	}
 }

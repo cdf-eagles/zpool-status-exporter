@@ -245,6 +245,12 @@ is installed by the packages.
 | `zfs_zil_*` | untyped |  | ZFS zil kernel statistic; one metric per statistic name. |
 <!-- metrics-table:end -->
 
+The exporter also exports its own Go runtime metrics (`go_*`), its build
+information (`zpool_status_exporter_build_info`), and its processor time,
+resident memory, and start time (`process_cpu_seconds_total`,
+`process_resident_memory_bytes`, and `process_start_time_seconds`). On Linux
+the Prometheus client library adds more `process_*` metrics.
+
 ## Development
 
 ```sh
@@ -296,14 +302,14 @@ step with the code; regenerate it with
 CI also runs the built exporter against a real pool: `scripts/smoke-test.sh`
 creates a mirror of two files, writes to a dataset, scrubs the pool, starts
 the exporter, and checks that every collector except smart succeeds and that
-the metrics describe the pool. The `Smoke test on FreeBSD` jobs run it in
-FreeBSD 15.1 and 15.2 virtual machines, and `Smoke test on Linux` on the
-runner with the distribution's OpenZFS package. Every job runs it twice, as
-root and as the `zpool_status_exporter` user. The FreeBSD jobs also build the
-package, install it, and start the exporter through its rc script in both
-modes (`packaging/test/check-freebsd-pkg.sh`). Each job uploads the metrics and the command
-output the collectors read as an artifact. To run it by hand, as root, on a
-host with OpenZFS 2.3 or later:
+the metrics describe the pool and the exporter's own process. The `Smoke test
+on FreeBSD` jobs run it in FreeBSD 15.1 and 15.2 virtual machines, and `Smoke
+test on Linux` on the runner with the distribution's OpenZFS package. Every
+job runs it twice, as root and as the `zpool_status_exporter` user. The
+FreeBSD jobs also build the package, install it, and start the exporter
+through its rc script in both modes (`packaging/test/check-freebsd-pkg.sh`).
+Each job uploads the metrics and the command output the collectors read as an
+artifact. To run it by hand, as root, on a host with OpenZFS 2.3 or later:
 
 ```sh
 sudo sh scripts/smoke-test.sh /path/to/zpool-status-exporter
