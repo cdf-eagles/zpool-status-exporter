@@ -23,6 +23,47 @@ func TestDatasetCollectorFreeBSD(t *testing.T) {
 	}
 }
 
+func TestDatasetState(t *testing.T) {
+	f := runner.NewFake(map[string]runner.Response{cmdZfsGet(): {Stdout: fixture(t, "freebsd/zfs-get-state.txt")}})
+	got := collect(t, &datasetJob{run: f, zfs: "zfs"})
+	cases := []struct {
+		dataset, typ       string
+		key, mounted, snap float64 // -1 where the series must be absent
+	}{
+		{"tank", "filesystem", -1, 1, -1},
+		{"tank/plain", "filesystem", -1, 1, 1797997060},
+		{"tank/nosnap", "filesystem", -1, 1, -1},
+		{"tank/emptied", "filesystem", -1, 1, 1797997062},
+		{"tank/notmounted", "filesystem", -1, 0, -1},
+		{"tank/noauto", "filesystem", -1, -1, -1},
+		{"tank/off", "filesystem", -1, -1, -1},
+		{"tank/none", "filesystem", -1, -1, -1},
+		{"tank/legacy", "filesystem", -1, -1, -1},
+		{"tank/unlocked", "filesystem", 1, 1, -1},
+		{"tank/locked", "filesystem", 0, 0, -1},
+		{"tank/locked/child", "filesystem", 0, 0, -1},
+		{"tank/locked/volume", "volume", 0, -1, -1},
+		{"tank/volume", "volume", -1, -1, -1},
+	}
+	for _, c := range cases {
+		labels := `{dataset="` + c.dataset + `",pool="tank",type="` + c.typ + `"}`
+		for name, value := range map[string]float64{
+			"zfs_dataset_key_available":                       c.key,
+			"zfs_dataset_mounted":                             c.mounted,
+			"zfs_dataset_snapshots_changed_timestamp_seconds": c.snap,
+		} {
+			if value < 0 {
+				absent(t, got, name+labels)
+			} else {
+				want(t, got, name+labels, value)
+			}
+		}
+	}
+	if n := count(got, "zfs_dataset_used_bytes{"); n != len(cases) {
+		t.Fatalf("datasets = %d, want %d", n, len(cases))
+	}
+}
+
 func TestDatasetCollectorErrors(t *testing.T) {
 	f := runner.NewFake(map[string]runner.Response{cmdZfsGet(): {ExitCode: 1}})
 	if _, err := (&datasetJob{run: f, zfs: "zfs"}).Collect(context.Background()); err == nil {

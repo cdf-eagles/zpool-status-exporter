@@ -148,6 +148,12 @@ truncate -s 128M "${work}/disk0" "${work}/disk1"
 zpool create -m "${work}/mnt" "$pool" mirror "${work}/disk0" "${work}/disk1"
 zfs create "${pool}/data"
 dd if=/dev/urandom of="${work}/mnt/data/file" bs=1048576 count=8 2> /dev/null
+zfs snapshot "${pool}/data@smoke"
+zfs create -o canmount=off "${pool}/off"
+dd if=/dev/urandom of="${work}/key" bs=32 count=1 2> /dev/null
+zfs create -o encryption=on -o keyformat=raw -o keylocation="file://${work}/key" "${pool}/locked"
+zfs unmount "${pool}/locked"
+zfs unload-key "${pool}/locked"
 zpool sync "$pool"
 zpool scrub -w "$pool"
 
@@ -260,6 +266,15 @@ check zfs_dataset_writes_total positive "$pool_label" "$data_label"
 check zfs_dataset_used_bytes positive "$pool_label" "$data_label" 'type="filesystem"'
 check zfs_dataset_available_bytes positive "$pool_label" "$data_label"
 check zfs_dataset_compress_ratio positive "$pool_label" "$data_label"
+check zfs_dataset_mounted 1 "$pool_label" "$data_label"
+check zfs_dataset_snapshots_changed_timestamp_seconds positive "$pool_label" "$data_label"
+check zfs_dataset_mounted 0 "$pool_label" "dataset=\"${pool}/locked\""
+check zfs_dataset_key_available 0 "$pool_label" "dataset=\"${pool}/locked\""
+check zfs_dataset_used_bytes positive "$pool_label" "dataset=\"${pool}/off\""
+if grep '^zfs_dataset_mounted{' "$metrics" | grep -q "dataset=\"${pool}/off\""; then
+    echo "FAIL  zfs_dataset_mounted is exported for a dataset with canmount=off"
+    failed=1
+fi
 
 if [ "$failed" -ne 0 ]; then
     cat "${work}/exporter.log" >&2

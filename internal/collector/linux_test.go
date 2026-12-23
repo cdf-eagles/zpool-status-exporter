@@ -57,6 +57,8 @@ func TestDatasetCollectorLinux(t *testing.T) {
 	want(t, got, `zfs_dataset_used_bytes`+data, 8420352)
 	want(t, got, `zfs_dataset_available_bytes`+data, 50152448)
 	want(t, got, `zfs_dataset_compress_ratio`+data, 1)
+	want(t, got, `zfs_dataset_mounted`+data, 1)
+	absent(t, got, `zfs_dataset_key_available`)
 	if n := count(got, "zfs_dataset_used_bytes{"); n != 2 {
 		t.Fatalf("datasets = %d, want 2", n)
 	}

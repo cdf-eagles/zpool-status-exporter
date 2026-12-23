@@ -71,7 +71,7 @@ func newApp(stdout, stderr io.Writer) (*kingpin.Application, *options) {
 		Default("true").BoolVar(&o.collect.ARC)
 	app.Flag("collector.kstat", "Collect other ZFS kernel statistics and per-dataset I/O counters.").
 		Default("true").BoolVar(&o.collect.Kstat)
-	app.Flag("collector.datasets", "Collect dataset space properties from zfs get.").
+	app.Flag("collector.datasets", "Collect dataset space, key, mount, and snapshot properties from zfs get.").
 		Default("true").BoolVar(&o.collect.Datasets)
 	app.Flag("collector.smart", "Collect SMART data from smartctl.").
 		Default("true").BoolVar(&o.collect.SMART)

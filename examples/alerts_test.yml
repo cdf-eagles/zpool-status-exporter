@@ -30,6 +30,53 @@ tests:
               summary: "ZFS pool notice on a is ONLINE, but zpool status prints a message for it"
 
   # A smartctl run that times out exports zfs_smart_device_up and nothing else.
+  - name: a locked dataset alerts once, an unlocked one that is not mounted alerts, and a mounted one does not
+    interval: 1m
+    input_series:
+      - series: 'zfs_dataset_key_available{instance="a", dataset="tank/locked"}'
+        values: '0x30'
+      - series: 'zfs_dataset_mounted{instance="a", dataset="tank/locked"}'
+        values: '0x30'
+      - series: 'zfs_dataset_key_available{instance="a", dataset="tank/unlocked"}'
+        values: '1x30'
+      - series: 'zfs_dataset_mounted{instance="a", dataset="tank/unlocked"}'
+        values: '0x30'
+      - series: 'zfs_dataset_mounted{instance="a", dataset="tank/mounted"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ZfsDatasetLocked
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: a, dataset: tank/locked}
+            exp_annotations:
+              summary: "The encryption key of ZFS dataset tank/locked on a is not loaded"
+      - eval_time: 20m
+        alertname: ZfsDatasetNotMounted
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, dataset: tank/unlocked}
+            exp_annotations:
+              summary: "ZFS dataset tank/unlocked on a is not mounted"
+
+  - name: a scheduled dataset whose snapshots stopped alerts, and one made by hand elsewhere does not
+    interval: 1m
+    input_series:
+      - series: 'zfs_dataset_snapshots_changed_timestamp_seconds{instance="a", dataset="tank/scheduled/home"}'
+        values: '0x3100'
+      - series: 'zfs_dataset_snapshots_changed_timestamp_seconds{instance="a", dataset="tank/scheduled/kept"}'
+        values: '0+60x3100'
+      - series: 'zfs_dataset_snapshots_changed_timestamp_seconds{instance="a", dataset="tank/other"}'
+        values: '0x3100'
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: ZfsSnapshotsStopped
+        exp_alerts: []
+      - eval_time: 51h
+        alertname: ZfsSnapshotsStopped
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, dataset: tank/scheduled/home}
+            exp_annotations:
+              summary: "No snapshot of ZFS dataset tank/scheduled/home on a was made or removed in the last 2 days"
+
   - name: an unreadable device alerts, with or without a standby series, and a sleeping one does not
     interval: 1m
     input_series:

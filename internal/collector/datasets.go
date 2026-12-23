@@ -33,14 +33,27 @@ var datasetProperties = [...]struct {
 	{"volsize", gauge("dataset_volume_size_bytes", "Logical size of a volume.", datasetLabels...)},
 	{"written", gauge("dataset_written_since_snapshot_bytes", "Data written since the latest snapshot.", datasetLabels...)},
 	{"compressratio", gauge("dataset_compress_ratio", "Compression ratio achieved for the dataset.", datasetLabels...)},
+	{"snapshots_changed", gauge("dataset_snapshots_changed_timestamp_seconds", "Time a snapshot of the dataset was last made or removed; absent before the first.", datasetLabels...)},
 }
 
+var (
+	datasetKeyAvailable = gauge("dataset_key_available",
+		"Whether the encryption key of the dataset is loaded (1) or not (0); absent without encryption.", datasetLabels...)
+	datasetMounted = gauge("dataset_mounted",
+		"Whether the filesystem is mounted (1) or not (0); absent where ZFS does not mount it by itself (canmount is not on, or mountpoint is none or legacy).",
+		datasetLabels...)
+)
+
+// datasetStateProperties are the properties that are read but are not numbers.
+var datasetStateProperties = []string{"canmount", "mountpoint", "keystatus", "mounted"}
+
 func datasetPropertyList() string {
-	props := make([]string, 0, 1+len(datasetProperties))
+	props := make([]string, 0, 1+len(datasetProperties)+len(datasetStateProperties))
 	props = append(props, "type")
 	for _, p := range datasetProperties {
 		props = append(props, p.prop)
 	}
+	props = append(props, datasetStateProperties...)
 	return strings.Join(props, ",")
 }
 
@@ -53,12 +66,31 @@ var datasetPropertyIndex = func() map[string]int {
 	return m
 }()
 
-// datasetValues holds one dataset's type and its properties in the order of
-// datasetProperties.
+// datasetValues holds one dataset's type, its properties in the order of
+// datasetProperties, and its state.
 type datasetValues struct {
 	name   string
 	typ    string
 	values [len(datasetProperties)]flexNum
+
+	encrypted, keyLoaded bool
+	canMount, hasPath    bool
+	mounted              bool
+}
+
+// setState reads one of datasetStateProperties.
+func (d *datasetValues) setState(prop, value string) {
+	switch prop {
+	case "keystatus":
+		d.keyLoaded = value == "available"
+		d.encrypted = d.keyLoaded || value == "unavailable"
+	case "canmount":
+		d.canMount = value == "on"
+	case "mountpoint":
+		d.hasPath = strings.HasPrefix(value, "/")
+	case "mounted":
+		d.mounted = value == "yes"
+	}
 }
 
 // parseZfsGet reads the name, property, and value columns of zfs get -Hp.
@@ -88,12 +120,15 @@ func parseZfsGet(data []byte) []datasetValues {
 			out[i].values[p] = parseFlex(value)
 		} else if prop == "type" {
 			out[i].typ = strings.Clone(value)
+		} else {
+			out[i].setState(prop, value)
 		}
 	}
 	return out
 }
 
-// datasetJob exports dataset space properties from zfs get.
+// datasetJob exports dataset space, key, mount, and snapshot properties from
+// zfs get.
 type datasetJob struct {
 	run      runner.Runner
 	zfs      string
@@ -119,6 +154,12 @@ func (j *datasetJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 		labels := []string{pool, ds.name, ds.typ}
 		for i, p := range datasetProperties {
 			b.addNum(p.def, ds.values[i], labels...)
+		}
+		if ds.encrypted {
+			b.addBool(datasetKeyAvailable, ds.keyLoaded, labels...)
+		}
+		if ds.canMount && ds.hasPath {
+			b.addBool(datasetMounted, ds.mounted, labels...)
 		}
 	}
 	return b.metrics, b.err()

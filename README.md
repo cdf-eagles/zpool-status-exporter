@@ -124,6 +124,16 @@ disks, so it runs only at start, every six hours, and on the first run after a
 disk is added, removed, or replaced (its name or serial number changes). A
 removed disk's series end with that run.
 
+The datasets collector also tells three states that space alone does not show.
+`zfs_dataset_key_available` is 0 for an encrypted dataset whose key is not
+loaded, as after a reboot. `zfs_dataset_mounted` is 0 for a filesystem that ZFS
+should have mounted and did not; a dataset that it never mounts by itself
+(`canmount` is `off` or `noauto`, or `mountpoint` is `none` or `legacy`) has no
+such series, so 0 always means a failure. A dataset given to a jail or a
+container is not told apart. `zfs_dataset_snapshots_changed_timestamp_seconds`
+is the time a snapshot was last made or removed, so it stands still only when
+both have stopped.
+
 The SMART collector also reads each disk's self-test log, from the output it
 already fetches. For Advanced Technology Attachment (ATA) and NVM Express
 (NVMe) disks, `zfs_smart_self_test_passed` and
@@ -234,8 +244,10 @@ promtool test rules examples/alerts_test.yml
 |---|---|---|---|
 | `zfs_dataset_available_bytes` | gauge | `pool`, `dataset`, `type` | Space available to the dataset. |
 | `zfs_dataset_compress_ratio` | gauge | `pool`, `dataset`, `type` | Compression ratio achieved for the dataset. |
+| `zfs_dataset_key_available` | gauge | `pool`, `dataset`, `type` | Whether the encryption key of the dataset is loaded (1) or not (0); absent without encryption. |
 | `zfs_dataset_logical_referenced_bytes` | gauge | `pool`, `dataset`, `type` | Data referenced before compression. |
 | `zfs_dataset_logical_used_bytes` | gauge | `pool`, `dataset`, `type` | Space used before compression. |
+| `zfs_dataset_mounted` | gauge | `pool`, `dataset`, `type` | Whether the filesystem is mounted (1) or not (0); absent where ZFS does not mount it by itself (canmount is not on, or mountpoint is none or legacy). |
 | `zfs_dataset_quota_bytes` | gauge | `pool`, `dataset`, `type` | Quota of the dataset; 0 means none. |
 | `zfs_dataset_read_bytes_total` | counter | `pool`, `dataset` | Bytes read from the dataset. |
 | `zfs_dataset_reads_total` | counter | `pool`, `dataset` | Read operations on the dataset. |
@@ -243,6 +255,7 @@ promtool test rules examples/alerts_test.yml
 | `zfs_dataset_refquota_bytes` | gauge | `pool`, `dataset`, `type` | Reference quota of the dataset; 0 means none. |
 | `zfs_dataset_refreservation_bytes` | gauge | `pool`, `dataset`, `type` | Reference reservation of the dataset. |
 | `zfs_dataset_reservation_bytes` | gauge | `pool`, `dataset`, `type` | Reservation of the dataset. |
+| `zfs_dataset_snapshots_changed_timestamp_seconds` | gauge | `pool`, `dataset`, `type` | Time a snapshot of the dataset was last made or removed; absent before the first. |
 | `zfs_dataset_unlinked_total` | counter | `pool`, `dataset` | Files deleted on the dataset. |
 | `zfs_dataset_unlinks_total` | counter | `pool`, `dataset` | Files queued for deletion on the dataset. |
 | `zfs_dataset_used_by_children_bytes` | gauge | `pool`, `dataset`, `type` | Space used by descendants of the dataset. |
