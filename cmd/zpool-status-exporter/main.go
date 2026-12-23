@@ -37,6 +37,11 @@ import (
 const (
 	appName       = "zpool-status-exporter"
 	defaultListen = ":10058"
+
+	// The dataset expressions can also come from the environment, because a
+	// service manager's shell would interpret their special characters.
+	envDatasetsInclude = "ZPOOL_STATUS_EXPORTER_DATASETS_INCLUDE"
+	envDatasetsExclude = "ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE"
 )
 
 type options struct {
@@ -70,6 +75,15 @@ func newApp(stdout, stderr io.Writer) (*kingpin.Application, *options) {
 		Default("true").BoolVar(&o.collect.Datasets)
 	app.Flag("collector.smart", "Collect SMART data from smartctl.").
 		Default("true").BoolVar(&o.collect.SMART)
+
+	app.Flag("collector.datasets.include", "Regular expression for whole dataset names; only these datasets are exported. Empty means every dataset.").
+		Envar(envDatasetsInclude).StringVar(&o.collect.DatasetInclude)
+	app.Flag("collector.datasets.exclude", "Regular expression for whole dataset names; these datasets are not exported, even when included.").
+		Envar(envDatasetsExclude).StringVar(&o.collect.DatasetExclude)
+	app.Flag("collector.kstat.groups", "Comma-separated kernel statistic groups to export; empty means none.").
+		Default(strings.Join(collector.KstatGroups(), ",")).StringVar(&o.collect.KstatGroups)
+	app.Flag("collector.smart.attribute-limits", "Export the worst and threshold values of ATA SMART attributes.").
+		Default("true").BoolVar(&o.collect.SMARTAttributeLimits)
 
 	app.Flag("collect.interval", "Interval for the pool, iostat, arc, and kstat collectors (whole seconds).").
 		Default("10s").DurationVar(&o.collect.Interval)

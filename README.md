@@ -138,6 +138,45 @@ drive): with a daily short test, an extended test leaves the log after 19 days
 and its series goes with it. Alert on the newest test of any type, as
 `SmartSelfTestOverdue` in `examples/alerts.yml` does.
 
+### Exporting fewer series
+
+Every dataset, kernel statistic group, and SMART attribute value is exported by
+default. These flags leave some out; the commands the exporter runs stay the
+same.
+
+| Flag | Effect |
+|---|---|
+| `--collector.datasets.include=<regexp>` | Export only the datasets whose whole name matches |
+| `--collector.datasets.exclude=<regexp>` | Leave out the datasets whose whole name matches, even when included |
+| `--collector.kstat.groups=<list>` | Export only these groups, comma-separated: `abd`, `dbuf`, `dmu_tx`, `dnode`, `fm`, `vdev_mirror`, `zfetch`, and `zil`, the part of the metric name after `zfs_`. An empty list exports none |
+| `--no-collector.smart.attribute-limits` | Leave out `zfs_smart_attribute_worst` and `zfs_smart_attribute_threshold`, half of the series of an ATA disk's attributes |
+
+The dataset flags cover the space metrics and the I/O counters, every
+`zfs_dataset_` series. They take
+[Go regular expressions](https://pkg.go.dev/regexp/syntax), and a dataset does
+not stand for the ones below it: `tank/build` matches that dataset alone, and
+`tank/build(/.*)?` matches it and everything below. The kstat collector's
+per-pool and per-dataset series do not depend on the group list.
+
+A service manager's shell would interpret the special characters of an
+expression, so set the two dataset expressions as variables instead of
+arguments. On FreeBSD:
+
+```sh
+sysrc zpool_status_exporter_datasets_exclude='tank/build(/.*)?'
+sysrc zpool_status_exporter_args='--no-collector.smart.attribute-limits'
+```
+
+On Linux, in `/etc/sysconfig/zpool-status-exporter`:
+
+```sh
+ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE='tank/build(/.*)?'
+```
+
+`ZPOOL_STATUS_EXPORTER_DATASETS_INCLUDE` and
+`ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE` are read from the environment wherever
+the exporter runs, and a flag wins over its variable.
+
 `zfs_exporter_collector_up`, `zfs_exporter_collector_duration_seconds`, and
 `zfs_exporter_collector_last_success_timestamp_seconds` report the health of
 each collector. A failed run removes that collector's metrics until it next

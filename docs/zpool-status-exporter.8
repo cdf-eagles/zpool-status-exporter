@@ -11,6 +11,10 @@
 .Op Fl -web.systemd-socket
 .Op Fl -web.telemetry-path Ns = Ns Ar path
 .Op Fl -\&[no-\&]collector. Ns Ar name
+.Op Fl -collector.datasets.include Ns = Ns Ar regexp
+.Op Fl -collector.datasets.exclude Ns = Ns Ar regexp
+.Op Fl -collector.kstat.groups Ns = Ns Ar list
+.Op Fl -\&[no-\&]collector.smart.attribute-limits
 .Op Fl -collect.interval Ns = Ns Ar duration
 .Op Fl -collect.dataset-interval Ns = Ns Ar duration
 .Op Fl -collect.smart-interval Ns = Ns Ar duration
@@ -131,6 +135,39 @@ Collect dataset space usage.
 Enabled by default.
 .It Fl -collector.smart
 Collect SMART data.
+Enabled by default.
+.El
+.Ss Filters
+Everything is exported by default.
+The dataset expressions use the Go syntax, match a whole dataset name, and cover both the space metrics and the I/O counters.
+.Ql tank/build
+matches that dataset alone, and
+.Ql tank/build(/.*)?
+matches it and every dataset below it.
+In a service, set the expressions through the environment variables below, because a service manager's shell interprets their special characters.
+On FreeBSD, the rc script sets them from
+.Va zpool_status_exporter_datasets_include
+and
+.Va zpool_status_exporter_datasets_exclude .
+.Bl -tag -width indent
+.It Fl -collector.datasets.include Ns = Ns Ar regexp
+Export only the datasets that match.
+The default is
+.Ev ZPOOL_STATUS_EXPORTER_DATASETS_INCLUDE ,
+or empty, which means every dataset.
+.It Fl -collector.datasets.exclude Ns = Ns Ar regexp
+Leave out the datasets that match, even when they are included.
+The default is
+.Ev ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE ,
+or empty, which means none.
+.It Fl -collector.kstat.groups Ns = Ns Ar list
+Comma-separated kernel statistic groups to export.
+The default is
+.Ql abd,dbuf,dmu_tx,dnode,fm,vdev_mirror,zfetch,zil .
+An empty list exports none.
+Per-pool and per-dataset kernel statistics are not affected.
+.It Fl -collector.smart.attribute-limits
+Export the worst and threshold values of Advanced Technology Attachment (ATA) SMART attributes.
 Enabled by default.
 .El
 .Ss Intervals

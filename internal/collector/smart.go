@@ -222,6 +222,8 @@ type smartJob struct {
 	cmdTimeout time.Duration
 	logger     *slog.Logger
 
+	attributeLimits bool
+
 	// The device scan opens every device and can wake sleeping disks, so
 	// its result is reused for scanMaxAge or until the disk inventory
 	// changes.
@@ -374,8 +376,10 @@ func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, d
 		for _, a := range s.ATAAttributes.Table {
 			id := strconv.Itoa(a.ID)
 			b.add(smartAttrValue, a.Value, device, id, a.Name)
-			b.add(smartAttrWorst, a.Worst, device, id, a.Name)
-			b.add(smartAttrThresh, a.Thresh, device, id, a.Name)
+			if j.attributeLimits {
+				b.add(smartAttrWorst, a.Worst, device, id, a.Name)
+				b.add(smartAttrThresh, a.Thresh, device, id, a.Name)
+			}
 			b.add(smartAttrRaw, a.Raw.Value, device, id, a.Name)
 		}
 	}

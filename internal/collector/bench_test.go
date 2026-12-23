@@ -41,6 +41,7 @@ func benchJobs(b *testing.B) []ScheduledJob {
 		Runner: run, Platform: freebsdPlatform(run), Paths: testPaths(),
 		Interval: 10 * time.Second, DatasetInterval: time.Minute, SmartInterval: time.Minute, Timeout: time.Second,
 		Pool: true, IOStat: true, ARC: true, Kstat: true, Datasets: true, SMART: true,
+		KstatGroups: strings.Join(KstatGroups(), ","), SMARTAttributeLimits: true,
 	})
 	if err != nil {
 		b.Fatal(err)

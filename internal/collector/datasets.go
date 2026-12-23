@@ -95,8 +95,9 @@ func parseZfsGet(data []byte) []datasetValues {
 
 // datasetJob exports dataset space properties from zfs get.
 type datasetJob struct {
-	run runner.Runner
-	zfs string
+	run      runner.Runner
+	zfs      string
+	datasets datasetFilter
 }
 
 func (j *datasetJob) Name() string { return "datasets" }
@@ -111,6 +112,9 @@ func (j *datasetJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	var b batch
 	b.grow(len(datasets) * len(datasetProperties))
 	for _, ds := range datasets {
+		if !j.datasets.keeps(ds.name) {
+			continue
+		}
 		pool, _, _ := strings.Cut(ds.name, "/")
 		labels := []string{pool, ds.name, ds.typ}
 		for i, p := range datasetProperties {

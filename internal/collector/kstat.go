@@ -62,9 +62,13 @@ func (j *arcJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	return b.metrics, b.err()
 }
 
-// kstatJob exports the other misc kstat groups, per-pool I/O statistics, and
+// kstatJob exports the chosen misc kstat groups, per-pool I/O statistics, and
 // per-dataset I/O counters.
-type kstatJob struct{ platform Platform }
+type kstatJob struct {
+	platform Platform
+	groups   []string
+	datasets datasetFilter
+}
 
 func (j *kstatJob) Name() string { return "kstat" }
 
@@ -74,7 +78,7 @@ func (j *kstatJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 		return nil, fmt.Errorf("kernel statistics: %w", err)
 	}
 	var b batch
-	for _, group := range kstatMiscGroups {
+	for _, group := range j.groups {
 		stats := snap.Misc[group]
 		b.grow(len(stats))
 		for _, name := range sortedKeys(stats) {
@@ -88,7 +92,7 @@ func (j *kstatJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 		}
 		seen := make(map[string]bool, len(p.Datasets))
 		for _, ds := range p.Datasets {
-			if seen[ds.Name] {
+			if seen[ds.Name] || !j.datasets.keeps(ds.Name) {
 				continue
 			}
 			seen[ds.Name] = true

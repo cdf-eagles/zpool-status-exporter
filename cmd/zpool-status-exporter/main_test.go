@@ -33,6 +33,10 @@ func TestDefaults(t *testing.T) {
 	if got := (*o.web.WebListenAddresses)[0]; got != ":10058" {
 		t.Fatalf("listen address = %s", got)
 	}
+	if c.DatasetInclude != "" || c.DatasetExclude != "" || !c.SMARTAttributeLimits ||
+		c.KstatGroups != "abd,dbuf,dmu_tx,dnode,fm,vdev_mirror,zfetch,zil" {
+		t.Fatalf("filters must default to everything: %+v", c)
+	}
 	if o.telemetryPath != "/metrics" || c.Paths != collector.DefaultPaths() {
 		t.Fatalf("paths: %+v %s", c.Paths, o.telemetryPath)
 	}
@@ -43,6 +47,8 @@ func TestFlags(t *testing.T) {
 	_, err := app.Parse([]string{
 		"--no-collector.smart", "--no-collector.arc", "--web.listen-address=:9999",
 		"--collect.interval=5s", "--path.zpool=/sbin/zpool", "--web.telemetry-path=/m",
+		"--collector.datasets.include=tank/.*", "--collector.datasets.exclude=tank/tmp", "--collector.kstat.groups=",
+		"--no-collector.smart.attribute-limits",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -50,9 +56,33 @@ func TestFlags(t *testing.T) {
 	if o.collect.SMART || o.collect.ARC || !o.collect.Pool {
 		t.Fatalf("collector flags: %+v", o.collect)
 	}
+	if o.collect.DatasetInclude != "tank/.*" || o.collect.DatasetExclude != "tank/tmp" || o.collect.KstatGroups != "" ||
+		o.collect.SMARTAttributeLimits {
+		t.Fatalf("filter flags: %+v", o.collect)
+	}
 	if (*o.web.WebListenAddresses)[0] != ":9999" || o.collect.Interval != 5*time.Second ||
 		o.collect.Paths.Zpool != "/sbin/zpool" || o.telemetryPath != "/m" {
 		t.Fatalf("flags not applied: %+v", o)
+	}
+}
+
+func TestDatasetFiltersFromTheEnvironment(t *testing.T) {
+	const include, exclude = `tank/(a|b)(/.*)?`, `tank/a/[^/]+\.tmp$`
+	t.Setenv(envDatasetsInclude, include)
+	t.Setenv(envDatasetsExclude, exclude)
+	app, o := newApp(io.Discard, io.Discard)
+	if _, err := app.Parse(nil); err != nil {
+		t.Fatal(err)
+	}
+	if o.collect.DatasetInclude != include || o.collect.DatasetExclude != exclude {
+		t.Fatalf("environment not applied: %+v", o.collect)
+	}
+	app, o = newApp(io.Discard, io.Discard)
+	if _, err := app.Parse([]string{"--collector.datasets.exclude=tank/b"}); err != nil {
+		t.Fatal(err)
+	}
+	if o.collect.DatasetInclude != include || o.collect.DatasetExclude != "tank/b" {
+		t.Fatalf("a flag must win over the environment: %+v", o.collect)
 	}
 }
 
@@ -98,6 +128,11 @@ func TestRunRejectsBadInput(t *testing.T) {
 	}
 	if code := run(context.Background(), []string{"--collect.interval=1500ms"}, io.Discard, io.Discard); code != 2 {
 		t.Fatalf("fractional interval: code %d", code)
+	}
+	stderr.Reset()
+	if code := run(context.Background(), []string{"--collector.kstat.groups=zil,arc"}, io.Discard, &stderr); code != 2 ||
+		!strings.Contains(stderr.String(), "known groups") {
+		t.Fatalf("unknown kstat group: code %d, stderr %s", code, stderr.String())
 	}
 	for _, p := range []string{"metrics", "/healthz"} {
 		if code := run(context.Background(), []string{"--web.telemetry-path=" + p}, io.Discard, io.Discard); code != 2 {
