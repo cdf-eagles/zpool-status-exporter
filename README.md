@@ -66,18 +66,28 @@ sudo systemctl enable --now zpool-status-exporter
 Before accepting the signing key, compare its fingerprint with the
 [published one](https://github.com/cdf-eagles/packages#keys).
 
-### Debian and Ubuntu
+### Linux with apt (amd64)
 
-There is no `.deb` package yet. Run the program from the Linux archive of a
-[GitHub release](https://github.com/cdf-eagles/zpool-status-exporter/releases),
-`zpool-status-exporter-<version>-linux-amd64.tar.gz`; it installs no service.
+Debian 13 and Ubuntu 26.04, from version 1.5.0 of the exporter:
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/packages-signing.asc https://cdf-eagles.github.io/packages/packages-signing.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/packages.sources https://cdf-eagles.github.io/packages/packages.sources
+sudo apt update
+sudo apt install zpool-status-exporter
+sudo systemctl enable --now zpool-status-exporter
+```
+
+Debian keeps OpenZFS (`zfsutils-linux`) in its `contrib` section, which a default
+installation does not enable.
 
 ### Without the package repository
 
 Install the same package from a
 [GitHub release](https://github.com/cdf-eagles/zpool-status-exporter/releases)
-with `pkg add` or `dnf install`, then start the service as above. It gets no
-upgrades.
+with `pkg add`, `dnf install`, or `apt install ./<file>`, then start the service
+as above. It gets no upgrades.
 
 ## Use
 
@@ -101,6 +111,7 @@ Each archive and package ships this repository's `LICENSE`, the Go standard libr
 
 - Archive: at the top level
 - RPM (Red Hat Package Manager) package: `/usr/share/licenses/zpool-status-exporter/`
+- Debian package: `/usr/share/doc/zpool-status-exporter/`
 - FreeBSD package: `/usr/local/share/licenses/zpool-status-exporter-<version>/`
 
 The build collects them with [go-licenses](https://github.com/google/go-licenses) and fails on a license not in `ci/allowed-licenses`, as does every pull request's check.

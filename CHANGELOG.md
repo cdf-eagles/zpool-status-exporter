@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-23
+  - apt installs the exporter on Debian 13 and Ubuntu 26.04 from the account's package repository (https://cdf-eagles.github.io/packages/). The new `.deb` package keeps its settings in `/etc/default/zpool-status-exporter`, which both systemd units now read too, and its license texts in `/usr/share/doc/zpool-status-exporter/`. The release checks that it installs, keeps changed settings when it is removed and installed again, and leaves none after a purge. Found internally from backlog item 845.
   - The weekly Tool drift job also watches promtool. Found internally from backlog item 839.
   - The FreeBSD package test in continuous integration (CI) no longer fails at random when `procstat` cannot read the environment of the running exporter; it tries again for ten seconds. Found internally from backlog item 839.
   - The systemd units allow only the system calls of a normal service and the UNIX, IPv4, IPv6, and virtual machine socket (vsock) address families, and deny kernel modules and new namespaces. Found internally from backlog item 837.

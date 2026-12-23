@@ -316,7 +316,9 @@ and
 .It Ev ZPOOL_STATUS_EXPORTER_ARGS
 Linux only.
 Command-line arguments that the systemd unit passes to the exporter, set in
-.Pa /etc/sysconfig/zpool-status-exporter .
+.Pa /etc/sysconfig/zpool-status-exporter
+or, on Debian and Ubuntu,
+.Pa /etc/default/zpool-status-exporter .
 .El
 .Ss rc.conf variables
 The following variables are read from
@@ -392,7 +394,9 @@ collector as the
 .Dq zpool_status_exporter
 user.
 .It Pa /etc/sysconfig/zpool-status-exporter
-Environment file of the systemd unit on Linux.
+Environment file of the systemd units, from the RPM package.
+.It Pa /etc/default/zpool-status-exporter
+Environment file of the systemd units, from the Debian package.
 .It Pa /usr/share/man/man8/zpool-status-exporter.8.gz
 Manual page on Linux.
 .El

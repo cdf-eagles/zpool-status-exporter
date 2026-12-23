@@ -7,7 +7,9 @@ Conflicts=zpool-status-exporter-unprivileged.service
 [Service]
 Type=simple
 User=root
+# The RPM package installs the first file, the Debian package the second.
 EnvironmentFile=-/etc/sysconfig/zpool-status-exporter
+EnvironmentFile=-/etc/default/zpool-status-exporter
 ExecStart=/usr/bin/zpool-status-exporter $ZPOOL_STATUS_EXPORTER_ARGS
 Restart=on-failure
 

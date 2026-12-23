@@ -7,7 +7,7 @@ with its default.
 
 | | FreeBSD | Linux |
 |---|---|---|
-| Any flag | `sysrc zpool_status_exporter_args='--no-collector.smart.attribute-limits'` | `ZPOOL_STATUS_EXPORTER_ARGS` in `/etc/sysconfig/zpool-status-exporter` |
+| Any flag | `sysrc zpool_status_exporter_args='--no-collector.smart.attribute-limits'` | `ZPOOL_STATUS_EXPORTER_ARGS` in `/etc/sysconfig/zpool-status-exporter` (dnf) or `/etc/default/zpool-status-exporter` (apt) |
 | Listen address | `sysrc zpool_status_exporter_listen_address=192.0.2.10:10058` | `--web.listen-address` in the same variable |
 | Apply | `service zpool_status_exporter restart` | `systemctl restart` with the unit you enabled |
 
@@ -103,7 +103,7 @@ manager's shell would interpret their special characters:
 # FreeBSD
 sysrc zpool_status_exporter_datasets_exclude='tank/build(/.*)?'
 
-# Linux, in /etc/sysconfig/zpool-status-exporter
+# Linux, in the file that holds ZPOOL_STATUS_EXPORTER_ARGS
 ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE='tank/build(/.*)?'
 ```
 
