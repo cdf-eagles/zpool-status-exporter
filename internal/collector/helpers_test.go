@@ -26,8 +26,8 @@ func fixture(t testing.TB, name string) string {
 }
 
 const (
-	cmdStatus  = "zpool status -j --json-int -p"
-	cmdList    = "zpool list -j --json-int -v"
+	cmdStatus  = "zpool status -j --json-int -p -t"
+	cmdList    = "zpool list -j --json-int -v -o " + listProps
 	cmdIostat  = "zpool iostat -Hpvl -y 10 1"
 	cmdGeom    = "geom disk list"
 	cmdGlabel  = "glabel status"

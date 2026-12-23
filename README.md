@@ -5,9 +5,9 @@
 [![CodeQL](https://github.com/cdf-eagles/zpool-status-exporter/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/cdf-eagles/zpool-status-exporter/actions/workflows/github-code-scanning/codeql)
 
 A Prometheus exporter for ZFS: pool and virtual device (vdev) health, capacity,
-errors, scrubs, resilvers, input/output (I/O) rates and latencies, Adaptive Replacement
-Cache (ARC) and other kernel statistics, datasets, and disk Self-Monitoring,
-Analysis and Reporting Technology (SMART) data.
+errors, scrubs, resilvers, trims, input/output (I/O) rates and latencies,
+Adaptive Replacement Cache (ARC) and other kernel statistics, datasets, and disk
+Self-Monitoring, Analysis and Reporting Technology (SMART) data.
 
 FreeBSD is the primary platform. Linux support is best effort: every collector
 but SMART is tested there.
