@@ -98,6 +98,10 @@ The default is
 .It Fl -web.config.file Ns = Ns Ar file
 Path to an exporter-toolkit web configuration file that enables Transport Layer Security (TLS) and basic authentication.
 The default is empty, which serves plain HTTP without authentication.
+The user that runs the exporter must be able to read the file.
+Basic authentication covers every path,
+.Pa /healthz
+included.
 .It Fl -web.systemd-socket
 Use systemd socket activation instead of a listen address.
 Available on Linux only.
@@ -261,6 +265,10 @@ Address and port passed to
 .Fl -web.listen-address .
 The default is
 .Dq :10058 .
+.It Va zpool_status_exporter_web_config
+Web configuration file passed to
+.Fl -web.config.file .
+The default is empty.
 .It Va zpool_status_exporter_args
 Additional command-line arguments.
 The default is empty.

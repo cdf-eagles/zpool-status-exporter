@@ -80,6 +80,29 @@ The exporter listens on port 10058 and serves metrics at `/metrics` and a
 health check at `/healthz`. See `zpool-status-exporter --help` or the
 `zpool-status-exporter(8)` manual page for every flag.
 
+### Securing the listener
+
+By default the exporter listens on every interface with plain HTTP and no
+authentication. Its metrics name pools and datasets, and disks with their serial
+numbers and World Wide Names (WWNs), so restrict who can read them:
+
+- Listen on one address, such as `192.0.2.10:10058`: set
+  `zpool_status_exporter_listen_address` with `sysrc` on FreeBSD, or
+  `--web.listen-address` in `/etc/sysconfig/zpool-status-exporter` on Linux.
+- Turn on Transport Layer Security (TLS), basic authentication, or both with a
+  web configuration file. `examples/web-config.yml` is a start: put your copy at
+  `/usr/local/etc/zpool-status-exporter/web-config.yml` on FreeBSD or
+  `/etc/zpool-status-exporter/web-config.yml` on Linux, and restart the exporter
+  with `sysrc zpool_status_exporter_web_config=<file>` on FreeBSD, or
+  `--web.config.file=<file>` in `/etc/sysconfig/zpool-status-exporter` on Linux.
+
+The file and the TLS key must be readable by the user that runs the exporter and
+by no other: for the `zpool_status_exporter` user, owner `root`, group
+`zpool_status_exporter`, and mode 0640. The exporter reads the file again on
+each request, so a renewed certificate or a changed password needs no restart.
+Basic authentication covers `/healthz` too, so a health check needs the
+password as well.
+
 ## Collectors
 
 | Collector | Default interval | Source | Disable with |

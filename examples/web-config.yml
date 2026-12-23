@@ -1,0 +1,14 @@
+---
+# Example web configuration for --web.config.file: Transport Layer Security (TLS)
+# and basic authentication. Remove the block you do not want. Format:
+# https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md
+#
+# The user that runs the exporter must be able to read this file and the key.
+tls_server_config:
+  cert_file: /etc/ssl/zpool-status-exporter/fullchain.pem
+  key_file: /etc/ssl/zpool-status-exporter/privkey.pem
+
+# User names and bcrypt hashes of their passwords. The exporter does not start
+# until the placeholder is replaced. To make a hash: htpasswd -nBC 10 prometheus
+basic_auth_users:
+  prometheus: "<bcrypt hash>"

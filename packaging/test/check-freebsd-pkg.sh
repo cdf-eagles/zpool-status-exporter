@@ -2,8 +2,8 @@
 #
 # Install the FreeBSD package, check its files and its account, start the
 # exporter through its rc script as the unprivileged account and as root,
-# restart it across a change of that account and after an upgrade, and remove
-# the package. Run as root on FreeBSD with the ZFS module loaded;
+# restart it across a change of that account and after an upgrade, start it with
+# a web configuration file, and remove the package. Run as root on FreeBSD with the ZFS module loaded;
 # it changes /etc/rc.conf and removes its changes on exit.
 #
 # Usage: check-freebsd-pkg.sh <package>
@@ -20,6 +20,7 @@ account=zpool_status_exporter
 preferred_id=710
 address=127.0.0.1:10058
 exporter=/usr/local/bin/zpool-status-exporter
+web_dir=/usr/local/etc/zpool-status-exporter-test
 
 fail() {
     echo "check-freebsd-pkg: $*" >&2
@@ -30,7 +31,10 @@ cleanup() {
     status=$?
     trap - EXIT
     service zpool_status_exporter onestop > /dev/null 2>&1 || true
-    sysrc -x zpool_status_exporter_smart zpool_status_exporter_listen_address > /dev/null 2>&1 || true
+    for variable in smart listen_address web_config; do
+        sysrc -x "zpool_status_exporter_${variable}" > /dev/null 2>&1 || true
+    done
+    rm -rf "$web_dir"
     exit "$status"
 }
 trap cleanup EXIT
@@ -116,7 +120,36 @@ service zpool_status_exporter onerestart
 expect_user "$account" "restart after an upgrade with SMART off"
 stop_and_check
 
+install -d -o root -g "$account" -m 0750 "$web_dir"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+    -subj /CN=localhost -keyout "${web_dir}/key.pem" -out "${web_dir}/cert.pem" 2> /dev/null
+cat > "${web_dir}/web-config.yml" << EOF
+tls_server_config:
+  cert_file: ${web_dir}/cert.pem
+  key_file: ${web_dir}/key.pem
+EOF
+chown "root:${account}" "$web_dir"/*
+chmod 0640 "$web_dir"/*
+sysrc zpool_status_exporter_web_config="${web_dir}/web-config.yml" > /dev/null
+service zpool_status_exporter onestart
+tries=0
+until [ "$(fetch -q -T 5 --no-verify-peer --no-verify-hostname -o - "https://${address}/healthz" 2> /dev/null)" = ok ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 30 ] || fail "no answer over TLS with a web configuration file"
+    sleep 1
+done
+if fetch -q -T 5 -o /dev/null "http://${address}/metrics" 2> /dev/null; then
+    fail "metrics are served over plain HTTP with a web configuration file"
+fi
+echo "ok: the web configuration file turns on TLS"
+stop_and_check
+rm -r "$web_dir"
+if service zpool_status_exporter onestart; then
+    fail "the service starts without its web configuration file"
+fi
+echo "ok: a missing web configuration file stops the start"
+
 pkg delete -y zpool-status-exporter
 [ ! -e "$exporter" ] || fail "${exporter} is still installed after pkg delete"
 pw usershow "$account" > /dev/null 2>&1 || fail "pkg delete removed the user ${account}"
-echo "check-freebsd-pkg: install, account, both run modes, restarts between them, an upgrade, and removal passed"
+echo "check-freebsd-pkg: install, account, both run modes, restarts between them, an upgrade, a web configuration file, and removal passed"
