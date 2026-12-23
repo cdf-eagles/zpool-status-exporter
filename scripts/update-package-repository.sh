@@ -3,8 +3,8 @@
 # repository.
 #
 # lines prints the manifest lines for a release from its SHA256SUMS file:
-# one "<tag> <release candidate tag> <file> <sha256>" line for each of the
-# .deb, the .rpm, and the .pkg, and refuses a checksum file that lacks one of them or
+# one "<tag> <release candidate tag> <file> <sha256>" line for each .deb and
+# .rpm and for the .pkg, and refuses a checksum file that lacks one of them or
 # holds a malformed entry. pr reads sources/zpool-status-exporter.txt from
 # the package repository, appends the release's lines on a new branch
 # through the GitHub API, and opens a pull request; it needs gh with a token
@@ -71,7 +71,9 @@ lines() {
 		exit 2
 	}
 	version=${tag#v}
-	for file in "zpool-status-exporter_${version}_amd64.deb" "zpool-status-exporter-${version}-1.x86_64.rpm" "zpool-status-exporter-${version}.pkg"; do
+	for file in "zpool-status-exporter_${version}_amd64.deb" "zpool-status-exporter_${version}_arm64.deb" \
+		"zpool-status-exporter-${version}-1.x86_64.rpm" "zpool-status-exporter-${version}-1.aarch64.rpm" \
+		"zpool-status-exporter-${version}.pkg"; do
 		n=$(awk -v f="$file" '$2 == f || $2 == "*" f { n++ } END { print n + 0 }' "$sums")
 		if [ "$n" -ne 1 ]; then
 			echo "expected one ${file} line in $sums, found $n" >&2
@@ -124,7 +126,7 @@ pr() {
 		-f "sha=${blob}" -f "branch=${branch}" >/dev/null
 	gh pr create --repo "$PACKAGES_REPO" --base main --head "$branch" \
 		--title "zpool-status-exporter ${version}" \
-		--body "Adds zpool-status-exporter ${tag}'s .deb, .rpm, and .pkg to ${LIST_PATH}, with the release candidate tag ${rc} their attestations name. Opened by the ${tag} release workflow."
+		--body "Adds zpool-status-exporter ${tag}'s .deb, .rpm, and .pkg files to ${LIST_PATH}, with the release candidate tag ${rc} their attestations name. Opened by the ${tag} release workflow."
 }
 
 [ $# -ge 1 ] || usage

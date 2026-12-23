@@ -75,7 +75,7 @@ Jobs of the continuous integration (CI) workflow, `.github/workflows/ci.yaml`:
 | Lint | golangci-lint for Linux and FreeBSD, shellcheck, yamllint, the pre-commit hooks, and promtool on the example alerts |
 | Secret scan | gitleaks over the checked-out commit's history |
 | Test and build | Tests with at least 90 percent coverage, govulncheck, and linked modules' licenses against `ci/allowed-licenses` |
-| Smoke test on Linux | The smoke test, and both systemd units, on Ubuntu 26.04 with its OpenZFS package |
+| Smoke test on Linux | The smoke test, and both systemd units, on Ubuntu 26.04 with its OpenZFS package, on amd64 and on arm64 |
 | Smoke test on FreeBSD | The smoke test, and the package and its rc script with and without the smart collector (`packaging/test/check-freebsd-pkg.sh`), on the oldest and the newest supported release (15.1 and 15.2) |
 | Snyk | Fails on a high or critical issue in `go.mod` or `ci/requirements.txt` |
 | SonarCloud | Sends the analysis and test coverage, and fails when the quality gate does, which includes 80 percent coverage of new code. Runs on `main` and on this repository's own pull requests |

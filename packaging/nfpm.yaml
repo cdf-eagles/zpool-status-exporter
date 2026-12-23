@@ -1,6 +1,6 @@
 ---
 name: zpool-status-exporter
-arch: amd64
+arch: ${ARCH}
 platform: linux
 version: ${VERSION}
 section: admin
@@ -11,8 +11,9 @@ license: BSD-3-Clause
 recommends:
   - smartmontools
 contents:
-  - src: build/zpool-status-exporter-linux-amd64
+  - src: build/zpool-status-exporter-linux-${ARCH}
     dst: /usr/bin/zpool-status-exporter
+    expand: true
     file_info:
       mode: 0755
   - src: packaging/linux/zpool-status-exporter.service
@@ -46,13 +47,15 @@ contents:
   # The repository's LICENSE and the license and NOTICE texts of everything
   # the binary links, collected by the release workflow, which sets their
   # modes. A file_info mode here would apply to the directories too.
-  - src: build/licenses-linux/
+  - src: build/licenses-linux-${ARCH}/
     dst: /usr/share/licenses/zpool-status-exporter
     type: tree
+    expand: true
     packager: rpm
-  - src: build/licenses-linux/
+  - src: build/licenses-linux-${ARCH}/
     dst: /usr/share/doc/zpool-status-exporter
     type: tree
+    expand: true
     packager: deb
 scripts:
   preinstall: packaging/linux/preinstall.sh

@@ -16,12 +16,12 @@ gh attestation verify zpool-status-exporter-1.4.0.pkg \
 
 From v1.4.0, a software bill of materials (SBOM) in CycloneDX format lists the Go
 standard library and every module in each binary:
-`zpool-status-exporter-<version>-<os>-amd64.cdx.json`. To verify it for an archive
+`zpool-status-exporter-<version>-<os>-<architecture>.cdx.json`. To verify it for an archive
 or a package, add `--predicate-type https://cyclonedx.org/bom`.
 
 [`packaging/packages-signing.asc`](packaging/packages-signing.asc) verifies the
-signature of the RPM (Red Hat Package Manager) package. The Debian package is not
-signed itself; the package repository signs the index that lists it.
+signature of the RPM (Red Hat Package Manager) packages. The Debian packages are
+not signed themselves; the package repository signs the index that lists them.
 
 ## Versions
 
@@ -38,9 +38,9 @@ signed itself; the package repository signs the index that lists it.
    requests merged since the last release and prints the tag commands. It needs
    the GitHub command-line tool, `gh`.
 2. Push a signed `vX.Y.Z-rc.N` tag on a `main` commit. The workflow builds the
-   archives, packages, and SBOMs, signs the RPM package, tests it on AlmaLinux 9
-   and 10 and the Debian package on Debian 13 and Ubuntu 26.04, and publishes a
-   pre-release.
+   archives, packages, and SBOMs, signs the RPM packages, tests them on AlmaLinux 9
+   and 10 and the Debian packages on Debian 13 and Ubuntu 26.04, each on its own
+   architecture, and publishes a pre-release.
 3. Prove the release candidate, then push a signed `vX.Y.Z` tag on the same
    commit. The workflow publishes the candidate's own files after checking their
    checksums and attestations.
