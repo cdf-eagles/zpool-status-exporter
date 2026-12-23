@@ -138,6 +138,15 @@ drive): with a daily short test, an extended test leaves the log after 19 days
 and its series goes with it. Alert on the newest test of any type, as
 `SmartSelfTestOverdue` in `examples/alerts.yml` does.
 
+A Serial Attached SCSI (SAS) or other SCSI disk has no attributes. It exports
+the size of its grown defect list (`zfs_smart_scsi_grown_defects`) and the read,
+verify, and write errors it did and did not correct
+(`zfs_smart_scsi_errors_corrected_total` and
+`zfs_smart_scsi_errors_uncorrected_total`), and no self-test series yet.
+Corrected errors are normal and can be many; alert on the other two when they
+rise, as `examples/alerts.yml` does. These are tested against published
+`smartctl` output, not on a disk.
+
 ### Exporting fewer series
 
 Every dataset, kernel statistic group, and SMART attribute value is exported by
@@ -288,6 +297,9 @@ promtool test rules examples/alerts_test.yml
 | `zfs_smart_healthy` | gauge | `device` | Whether the SMART overall health self-assessment passed (1) or failed (0). |
 | `zfs_smart_power_cycles` | gauge | `device` | Device power cycle count. |
 | `zfs_smart_power_on_seconds` | gauge | `device` | Device power-on time. |
+| `zfs_smart_scsi_errors_corrected_total` | counter | `device`, `operation` | Errors a SCSI or SAS disk corrected, by operation (read, verify, or write), from its own error counter log. |
+| `zfs_smart_scsi_errors_uncorrected_total` | counter | `device`, `operation` | Errors a SCSI or SAS disk could not correct, by operation (read, verify, or write), from its own error counter log. |
+| `zfs_smart_scsi_grown_defects` | gauge | `device` | Defects in the grown defect list of a SCSI or SAS disk, which it found since it was made. |
 | `zfs_smart_self_test_age_seconds` | gauge | `device`, `type` | Device power-on time since the latest conclusive self-test of the type. |
 | `zfs_smart_self_test_in_progress` | gauge | `device` | Whether the device is running a self-test (1) or not (0). |
 | `zfs_smart_self_test_passed` | gauge | `device`, `type` | Whether the latest conclusive self-test of the type passed (1) or failed (0); aborted tests are skipped. |
@@ -459,7 +471,7 @@ See `CHANGELOG.md` for changes.
 
 ## Licenses
 
-The files in this repository are under the [BSD 3-Clause license](LICENSE).
+The files in this repository are under the [BSD 3-Clause license](LICENSE), except the SCSI test data in `internal/collector/testdata/smartctl_exporter`: it is copied from [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) under the Apache License 2.0, whose text is beside it. No release file contains it.
 
 The release archives, the RPM package, and the FreeBSD package hold a statically linked Go program, so they also contain the Go standard library and the modules it links, each under its own license: the Prometheus modules (`client_golang`, `client_model`, `common`, `exporter-toolkit`, and `procfs`), `coreos/go-systemd`, `mwitkow/go-conntrack`, and `go.yaml.in/yaml` (Apache 2.0); `alecthomas/kingpin`, `alecthomas/units`, `beorn7/perks`, `cespare/xxhash`, `golang-jwt/jwt`, `jpillora/backoff`, `mdlayher/socket` (Linux only), `mdlayher/vsock`, and `pandatix/go-abnf` (MIT); and the Go standard library, the `golang.org/x` modules, `google/uuid`, `google.golang.org/protobuf`, `munnerz/goautoneg`, and `xhit/go-str2duration` (BSD 3-Clause).
 

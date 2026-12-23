@@ -35,6 +35,9 @@ repository and are not repeated here.
   and pool GUIDs replaced (`internal/collector/testdata`). Never write
   fixtures from an assumed format; `linux/lsblk-synthesized.json` is the
   documented exception until a Linux host with SATA disks is available.
+  Output that another project captured and publishes is allowed when no such
+  hardware is at hand and its license is on the allow-list; keep its license
+  and source beside it, as `smartctl_exporter/` does.
 - A new test must fail against the code before the fix.
 - `scripts/smoke-test.sh` runs the built exporter against a file-backed pool,
   as root; CI runs it in FreeBSD 15.1 and 15.2 virtual machines and on a Linux

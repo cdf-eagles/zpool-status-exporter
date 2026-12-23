@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -126,6 +127,8 @@ func dedupeTargets(in []smartTarget) []smartTarget {
 }
 
 type smartJSON struct {
+	smartSCSI
+
 	Smartctl struct {
 		ExitStatus int `json:"exit_status"`
 	} `json:"smartctl"`
@@ -183,7 +186,7 @@ type smartJSON struct {
 
 func (s *smartJSON) wwn() string {
 	if s.WWN == nil {
-		return ""
+		return s.smartSCSI.wwn()
 	}
 	return fmt.Sprintf("%x%06x%09x", s.WWN.NAA, s.WWN.OUI, s.WWN.ID)
 }
@@ -333,13 +336,14 @@ func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, d
 		b.add(smartUp, 0, device)
 		return
 	}
-	if s.SerialNumber != "" || s.ModelName != "" {
+	model, firmware := cmp.Or(s.ModelName, s.smartSCSI.ModelName), cmp.Or(s.FirmwareVersion, s.Revision)
+	if s.SerialNumber != "" || model != "" {
 		disk := path.Base(t.path)
 		if _, ok := devices.Disks[disk]; !ok {
 			d, _ := devices.DiskBySerial(s.SerialNumber)
 			disk = d.Name
 		}
-		b.add(smartInfo, 1, device, disk, s.ModelName, s.SerialNumber, s.wwn(), s.FirmwareVersion, s.Device.Protocol)
+		b.add(smartInfo, 1, device, disk, model, s.SerialNumber, s.wwn(), firmware, s.Device.Protocol)
 	}
 	if s.asleep() {
 		b.add(smartStandby, 1, device)
@@ -372,6 +376,7 @@ func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, d
 		b.add(smartErrorLog, v, device)
 	}
 	addSelfTests(b, device, &s)
+	addSCSI(b, device, &s.smartSCSI)
 	if s.ATAAttributes != nil {
 		for _, a := range s.ATAAttributes.Table {
 			id := strconv.Itoa(a.ID)
