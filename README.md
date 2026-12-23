@@ -10,8 +10,9 @@ latencies, Adaptive Replacement Cache (ARC) and other kernel statistics,
 dataset space, and Self-Monitoring, Analysis and Reporting Technology (SMART)
 data for every disk.
 
-FreeBSD is the primary platform. Linux support is best effort: its collectors
-are tested against synthesized data only, not against a live host.
+FreeBSD is the primary platform. Linux support is best effort: continuous
+integration (CI) runs every collector but SMART against a file-backed pool on
+Ubuntu 26.04, and the SMART collector is not tested on Linux.
 
 ## Requirements
 
@@ -266,7 +267,7 @@ go tool -modfile=ci/tools/go.mod govulncheck ./...
 pre-commit run --all-files
 ```
 
-Continuous integration (CI) takes its tool versions from files Dependabot
+CI takes its tool versions from files Dependabot
 updates: the Python tools from `ci/requirements.txt`, actionlint and the
 golangci-lint version from `.pre-commit-config.yaml`, and govulncheck,
 go-licenses, and nfpm from `ci/tools/go.mod`, a separate module that stays out

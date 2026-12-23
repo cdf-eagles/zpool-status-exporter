@@ -11,7 +11,7 @@ import (
 const cmdLsblk = "lsblk -J -p -o NAME,PKNAME,TYPE,MODEL,SERIAL,WWN"
 
 func TestLinuxDevices(t *testing.T) {
-	f := runner.NewFake(map[string]runner.Response{cmdLsblk: {Stdout: fixture(t, "linux/lsblk.json")}})
+	f := runner.NewFake(map[string]runner.Response{cmdLsblk: {Stdout: fixture(t, "linux/lsblk-synthesized.json")}})
 	links := map[string]string{
 		"/dev/disk/by-id/ata-WDC_WD80EFZZ-68BTXN0_SERIALL001-part1": "/dev/sda1",
 		"/dev/disk/by-id/wwn-0x5000000000000102":                    "/dev/sdb",

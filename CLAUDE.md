@@ -32,9 +32,9 @@ repository and are not repeated here.
 - Every external command goes through `runner.Runner`; tests use
   `runner.Fake`, and `runner.Exec` is tested with a helper process.
 - Test data is real output captured from a host, with serial numbers, WWNs,
-  and pool GUIDs replaced (`internal/collector/testdata/freebsd`). Never write
-  fixtures from an assumed format; Linux fixtures are the documented
-  exception until a Linux host is available.
+  and pool GUIDs replaced (`internal/collector/testdata`). Never write
+  fixtures from an assumed format; `linux/lsblk-synthesized.json` is the
+  documented exception until a Linux host with SATA disks is available.
 - A new test must fail against the code before the fix.
 - `scripts/smoke-test.sh` runs the built exporter against a file-backed pool,
   as root; CI runs it in FreeBSD 15.1 and 15.2 virtual machines and on a Linux

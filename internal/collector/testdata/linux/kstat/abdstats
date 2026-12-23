@@ -1,0 +1,22 @@
+13 1 0x01 20 5440 26102753015 34860883745
+name                            type data
+struct_size                     4    12480
+linear_cnt                      4    54
+linear_data_size                4    46080
+scatter_cnt                     4    76
+scatter_data_size               4    8431616
+scatter_chunk_waste             4    10240
+scatter_order_0                 4    10
+scatter_order_1                 4    1
+scatter_order_2                 4    0
+scatter_order_3                 4    0
+scatter_order_4                 4    0
+scatter_order_5                 4    64
+scatter_order_6                 4    0
+scatter_order_7                 4    0
+scatter_order_8                 4    0
+scatter_order_9                 4    0
+scatter_page_multi_chunk        4    1
+scatter_page_multi_zone         4    0
+scatter_page_alloc_retry        4    0
+scatter_sg_table_retry          4    0
