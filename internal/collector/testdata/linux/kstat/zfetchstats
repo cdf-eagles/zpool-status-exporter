@@ -1,0 +1,10 @@
+15 1 0x01 8 2176 26102841657 34895695837
+name                            type data
+hits                            4    0
+future                          4    0
+stride                          4    0
+past                            4    0
+misses                          4    0
+max_streams                     4    0
+io_issued                       4    0
+io_active                       4    0

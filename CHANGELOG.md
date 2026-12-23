@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - The Linux collectors are tested against output captured from OpenZFS 2.4.1 on Ubuntu 26.04 in place of data written by hand; only the `lsblk` data for SATA disks is still synthesized. Found internally from backlog item 821.
   - On FreeBSD, `service zpool_status_exporter restart` and `stop` work after `zpool_status_exporter_smart` or `zpool_status_exporter_user` changes. The rc script of 1.3.0 sent the stop signal as the new user, which cannot stop an exporter that root started, so an upgrade or a restart with the SMART collector turned off left the old process running as root. Found internally from backlog item 821.
   - The FreeBSD package test in continuous integration (CI) restarts the exporter in both directions between root and the `zpool_status_exporter` user, and from a process started the way releases before 1.3.0 did. Found internally from backlog item 821.
   - The FreeBSD smoke test jobs in continuous integration (CI) are named for the oldest and the newest supported release instead of 15.1 and 15.2, so they can be required checks on `main` and a FreeBSD release change does not rename them. Found internally from backlog item 821.

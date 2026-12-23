@@ -93,23 +93,40 @@ func TestFreeBSDKstatErrors(t *testing.T) {
 func linuxKstatFS(t *testing.T) fstest.MapFS {
 	t.Helper()
 	m := fstest.MapFS{}
-	for _, name := range []string{"arcstats", "zil", "tank/iostats", "tank/objset-0x36", "tank/objset-0x99", "tank/state"} {
+	for _, name := range []string{
+		"abdstats", "arcstats", "dbufstats", "dmu_tx", "dnodestats", "fm", "vdev_mirror_stats", "zfetchstats", "zil",
+		"tank/guid", "tank/iostats", "tank/objset-0x103", "tank/objset-0x36", "tank/state",
+	} {
 		m[name] = &fstest.MapFile{Data: []byte(fixture(t, "linux/kstat/"+name))}
 	}
 	return m
 }
 
 func TestLinuxKstats(t *testing.T) {
-	p := &LinuxPlatform{KstatFS: linuxKstatFS(t)}
+	fsys := linuxKstatFS(t)
+	fsys["tank/objset-0x99"] = &fstest.MapFile{Data: []byte(strings.Replace(
+		fixture(t, "linux/kstat/tank/objset-0x103"), "tank/data", "tank/media library", 1))}
+	p := &LinuxPlatform{KstatFS: fsys}
 	got := collect(t, &arcJob{platform: p})
-	want(t, got, `zfs_arc_hits{}`, 123456789)
-	want(t, got, `zfs_arc_c_max{}`, 34359738368)
+	want(t, got, `zfs_arc_hits{}`, 9705)
+	want(t, got, `zfs_arc_c_max{}`, 15685656576)
+	if n := count(got, "zfs_arc_"); n != 147 {
+		t.Fatalf("arc metric count = %d, want 147", n)
+	}
 
 	got = collect(t, &kstatJob{platform: p})
-	want(t, got, `zfs_zil_zil_commit_count{}`, 98765)
-	want(t, got, `zfs_pool_iostats_arc_read_bytes_total{pool="tank"}`, 1048576)
-	want(t, got, `zfs_dataset_read_bytes_total{dataset="tank/home",pool="tank"}`, 104857600)
-	want(t, got, `zfs_dataset_writes_total{dataset="tank/media library",pool="tank"}`, 1)
+	want(t, got, `zfs_zil_zil_commit_count{}`, 4)
+	want(t, got, `zfs_pool_iostats_arc_write_bytes_total{pool="tank"}`, 8602692)
+	want(t, got, `zfs_dataset_written_bytes_total{dataset="tank/data",pool="tank"}`, 8388608)
+	want(t, got, `zfs_dataset_writes_total{dataset="tank/media library",pool="tank"}`, 8)
+	for prefix, n := range map[string]int{
+		"zfs_abd_": 20, "zfs_dbuf_": 44, "zfs_dmu_tx_": 13, "zfs_dnode_": 28,
+		"zfs_fm_": 5, "zfs_vdev_mirror_": 7, "zfs_zfetch_": 8, "zfs_zil_": 21,
+	} {
+		if c := count(got, prefix); c != n {
+			t.Fatalf("%s metric count = %d, want %d", prefix, c, n)
+		}
+	}
 }
 
 func TestLinuxKstatErrors(t *testing.T) {
@@ -160,7 +177,7 @@ func TestOSDirFS(t *testing.T) {
 	}
 	p := &LinuxPlatform{Paths: Paths{Kstat: dir}}
 	snap, err := p.ARC(context.Background())
-	if err != nil || snap.Misc["arcstats"]["hits"] != 123456789 {
+	if err != nil || snap.Misc["arcstats"]["hits"] != 9705 {
 		t.Fatalf("ARC from directory: %v %v", snap, err)
 	}
 }

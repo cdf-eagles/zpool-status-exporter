@@ -1,0 +1,7 @@
+9 1 0x01 5 1360 26102111197 34772630046
+name                            type data
+erpt-dropped                    4    0
+erpt-set-failed                 4    0
+fmri-set-failed                 4    0
+payload-set-failed              4    0
+erpt-duplicates                 4    0
