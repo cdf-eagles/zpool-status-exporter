@@ -60,3 +60,26 @@ updates:
     groups:
       almalinux9-image:
         patterns: ["*"]
+
+  # These two images stay on the releases their directories are named for.
+  - package-ecosystem: docker
+    directory: /packaging/test/debian13
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: debian
+        update-types: ["version-update:semver-major"]
+    groups:
+      debian13-image:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /packaging/test/ubuntu2604
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: ubuntu
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      ubuntu2604-image:
+        patterns: ["*"]

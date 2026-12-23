@@ -77,7 +77,8 @@ repository and are not repeated here.
 - Packaging: `packaging/freebsd` (rc.d script, manifest, `build-pkg.sh`),
   `packaging/linux` (systemd unit, sysconfig, scriptlets), and
   `packaging/nfpm.yaml` (RPM, signed with the package repository's OpenPGP
-  key; `packaging/test/` checks it on AlmaLinux 9 and 10). Keep the manual
+  key, and an unsigned `.deb`; `packaging/test/` checks them on AlmaLinux 9 and
+  10, Debian 13, and Ubuntu 26.04). Keep the manual
   page in `docs/` in step with the flags. The Linux smoke job runs both
   systemd units, but on Ubuntu's systemd only.
 

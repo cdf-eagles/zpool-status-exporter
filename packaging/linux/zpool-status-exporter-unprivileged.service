@@ -8,7 +8,9 @@ Conflicts=zpool-status-exporter.service
 Type=simple
 User=zpool_status_exporter
 Group=zpool_status_exporter
+# The RPM package installs the first file, the Debian package the second.
 EnvironmentFile=-/etc/sysconfig/zpool-status-exporter
+EnvironmentFile=-/etc/default/zpool-status-exporter
 ExecStart=/usr/bin/zpool-status-exporter --no-collector.smart $ZPOOL_STATUS_EXPORTER_ARGS
 Restart=on-failure
 

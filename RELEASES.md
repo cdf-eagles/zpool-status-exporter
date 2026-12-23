@@ -20,7 +20,8 @@ standard library and every module in each binary:
 or a package, add `--predicate-type https://cyclonedx.org/bom`.
 
 [`packaging/packages-signing.asc`](packaging/packages-signing.asc) verifies the
-signature of the RPM (Red Hat Package Manager) package.
+signature of the RPM (Red Hat Package Manager) package. The Debian package is not
+signed itself; the package repository signs the index that lists it.
 
 ## Versions
 
@@ -38,13 +39,15 @@ signature of the RPM (Red Hat Package Manager) package.
    the GitHub command-line tool, `gh`.
 2. Push a signed `vX.Y.Z-rc.N` tag on a `main` commit. The workflow builds the
    archives, packages, and SBOMs, signs the RPM package, tests it on AlmaLinux 9
-   and 10, and publishes a pre-release.
+   and 10 and the Debian package on Debian 13 and Ubuntu 26.04, and publishes a
+   pre-release.
 3. Prove the release candidate, then push a signed `vX.Y.Z` tag on the same
    commit. The workflow publishes the candidate's own files after checking their
    checksums and attestations.
 4. Merge the pull request the workflow opens on
    [packages](https://github.com/cdf-eagles/packages)
-   (`scripts/update-package-repository.sh`). `pkg` and dnf then offer the upgrade.
+   (`scripts/update-package-repository.sh`). `pkg`, dnf, and apt then offer the
+   upgrade.
 
 | Name | Holds |
 |---|---|

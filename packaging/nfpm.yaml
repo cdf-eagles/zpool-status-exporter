@@ -30,6 +30,13 @@ contents:
   - src: packaging/linux/zpool-status-exporter.sysconfig
     dst: /etc/sysconfig/zpool-status-exporter
     type: config|noreplace
+    packager: rpm
+    file_info:
+      mode: 0644
+  - src: packaging/linux/zpool-status-exporter.sysconfig
+    dst: /etc/default/zpool-status-exporter
+    type: config|noreplace
+    packager: deb
     file_info:
       mode: 0644
   - src: dist/zpool-status-exporter.8.gz
@@ -42,10 +49,19 @@ contents:
   - src: build/licenses-linux/
     dst: /usr/share/licenses/zpool-status-exporter
     type: tree
+    packager: rpm
+  - src: build/licenses-linux/
+    dst: /usr/share/doc/zpool-status-exporter
+    type: tree
+    packager: deb
 scripts:
   preinstall: packaging/linux/preinstall.sh
   postinstall: packaging/linux/postinstall.sh
   preremove: packaging/linux/preremove.sh
+# preinstall.sh runs groupadd and useradd.
+deb:
+  predepends:
+    - passwd
 rpm:
   signature:
     key_file: build/rpm-signing.asc
