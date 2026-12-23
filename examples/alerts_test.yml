@@ -29,7 +29,35 @@ tests:
             exp_annotations:
               summary: "ZFS pool notice on a is ONLINE, but zpool status prints a message for it"
 
-  # A smartctl run that times out exports zfs_smart_device_up and nothing else.
+  - name: a pool with 5 percent of slow reads alerts, and a fast or an idle one does not
+    interval: 1m
+    input_series:
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="slow", op="read", queue="disk", le="0.268435455"}'
+        values: '0+0x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="slow", op="read", queue="disk", le="1.073741823"}'
+        values: '0+95x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="slow", op="read", queue="disk", le="+Inf"}'
+        values: '0+100x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="fast", op="read", queue="disk", le="0.268435455"}'
+        values: '0+100x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="fast", op="read", queue="disk", le="1.073741823"}'
+        values: '0+100x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="fast", op="read", queue="disk", le="+Inf"}'
+        values: '0+100x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="idle", op="read", queue="disk", le="0.268435455"}'
+        values: '0+0x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="idle", op="read", queue="disk", le="1.073741823"}'
+        values: '0+0x60'
+      - series: 'zfs_pool_latency_histogram_seconds_bucket{instance="a", pool="idle", op="read", queue="disk", le="+Inf"}'
+        values: '0+0x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: ZfsPoolSlowOperations
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, pool: slow, op: read}
+            exp_annotations:
+              summary: "One in 100 read operations of ZFS pool slow on a waits more than 1 second for a disk"
+
   - name: a locked dataset alerts once, an unlocked one that is not mounted alerts, and a mounted one does not
     interval: 1m
     input_series:
@@ -77,6 +105,7 @@ tests:
             exp_annotations:
               summary: "No snapshot of ZFS dataset tank/scheduled/home on a was made or removed in the last 2 days"
 
+  # A smartctl run that times out exports zfs_smart_device_up and nothing else.
   - name: an unreadable device alerts, with or without a standby series, and a sleeping one does not
     interval: 1m
     input_series:

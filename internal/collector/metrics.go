@@ -21,6 +21,8 @@ type MetricDef struct {
 	Help      string
 	Labels    []string
 	ValueType prometheus.ValueType
+	// Histogram is set for a histogram, which has no ValueType.
+	Histogram bool
 	desc      *prometheus.Desc
 }
 
@@ -72,6 +74,12 @@ func gauge(name, help string, labels ...string) *MetricDef {
 
 func counter(name, help string, labels ...string) *MetricDef {
 	return def(name, prometheus.CounterValue, help, labels...)
+}
+
+func histogram(name, help string, labels ...string) *MetricDef {
+	d := def(name, prometheus.UntypedValue, help, labels...)
+	d.Histogram = true
+	return d
 }
 
 func newDynamic(prefix, help string, labels ...string) DynamicFamily {
@@ -159,6 +167,15 @@ func (b *batch) addNum(d *MetricDef, n flexNum, labels ...string) {
 	if n.Valid {
 		b.add(d, n.Value, labels...)
 	}
+}
+
+func (b *batch) addHistogram(d *MetricDef, count uint64, sum float64, buckets map[float64]uint64, labels ...string) {
+	m, err := prometheus.NewConstHistogram(d.desc, count, sum, buckets, labels...)
+	if err != nil {
+		b.errs = append(b.errs, fmt.Errorf("%s: %w", d.Name, err))
+		return
+	}
+	b.metrics = append(b.metrics, m)
 }
 
 func (b *batch) addDynamic(f DynamicFamily, stat string, vt prometheus.ValueType, value float64, labels ...string) {

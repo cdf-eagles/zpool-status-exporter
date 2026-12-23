@@ -76,6 +76,10 @@ func newApp(stdout, stderr io.Writer) (*kingpin.Application, *options) {
 	app.Flag("collector.smart", "Collect SMART data from smartctl.").
 		Default("true").BoolVar(&o.collect.SMART)
 
+	app.Flag("collector.iostat.histograms", "Latency histograms to export from the iostat collector: off, pool, or vdev (pools and vdevs).").
+		Default("off").StringVar(&o.collect.IOStatHistograms)
+	app.Flag("collector.iostat.histogram-buckets", "Buckets of the latency histograms: coarse (14) or full (37).").
+		Default("coarse").StringVar(&o.collect.IOStatHistogramBuckets)
 	app.Flag("collector.datasets.include", "Regular expression for whole dataset names; only these datasets are exported. Empty means every dataset.").
 		Envar(envDatasetsInclude).StringVar(&o.collect.DatasetInclude)
 	app.Flag("collector.datasets.exclude", "Regular expression for whole dataset names; these datasets are not exported, even when included.").

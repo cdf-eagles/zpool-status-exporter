@@ -36,7 +36,7 @@ var (
 
 // latencyColumns maps zpool iostat -l columns (after the name, capacity,
 // operations, and bandwidth columns) to their operation and queue labels.
-var latencyColumns = []struct{ op, queue string }{
+var latencyColumns = [...]struct{ op, queue string }{
 	{"read", "total"}, {"write", "total"},
 	{"read", "disk"}, {"write", "disk"},
 	{"read", "syncq"}, {"write", "syncq"},
@@ -60,10 +60,54 @@ type iostatRow struct {
 // vdev of a pool imported after the topology was read.
 var errUnknownRow = errors.New("zpool iostat: row not in the pool topology")
 
-// parseIostat splits zpool iostat -Hpvl output into rows tagged with their
-// pool. A row starts a new pool when its name is a known pool and is not a
-// vdev of the pool being read; any other row must be a known vdev of the
+// place returns the pool that a name printed by zpool iostat belongs to, given
+// the pool being read. A name starts a new pool when it is a known pool and is
+// not a vdev of the current pool; any other name must be a known vdev of the
 // current pool.
+func (t topology) place(current, name string) (pool string, isPool bool, err error) {
+	_, known := t[name]
+	_, inCurrent := t[current][name]
+	switch {
+	case known && !inCurrent:
+		return name, true, nil
+	case current == "":
+		return "", false, fmt.Errorf("zpool iostat: row %q before any known pool", name)
+	case !inCurrent:
+		return "", false, fmt.Errorf("%w: %q after pool %q", errUnknownRow, name, current)
+	}
+	return current, false, nil
+}
+
+// iostatLabels returns the labels of a pool or vdev, with room for the op and
+// queue labels of a latency.
+func (t topology) iostatLabels(pool, name string, isPool bool) []string {
+	labels := make([]string, 1, len(vdevLabels)+2)
+	labels[0] = pool
+	if !isPool {
+		info := t[pool][name]
+		labels = append(labels, name, info.VdevType, info.Class, info.Device, info.Disk)
+	}
+	return labels
+}
+
+// parseWithTopology parses zpool iostat output, once more with a fresh
+// topology when the output holds a row that topo does not know. It returns the
+// topology that the rows were placed with.
+func parseWithTopology[T any](
+	ctx context.Context, cache *topologyCache, topo topology, data []byte, parse func([]byte, topology) ([]T, error),
+) ([]T, topology, error) {
+	rows, err := parse(data, topo)
+	if errors.Is(err, errUnknownRow) {
+		if topo, err = cache.forceRefresh(ctx); err != nil {
+			return nil, nil, fmt.Errorf("pool topology: %w", err)
+		}
+		rows, err = parse(data, topo)
+	}
+	return rows, topo, err
+}
+
+// parseIostat splits zpool iostat -Hpvl output into rows tagged with their
+// pool.
 func parseIostat(data []byte, topo topology) ([]iostatRow, error) {
 	var rows []iostatRow
 	current := ""
@@ -75,21 +119,12 @@ func parseIostat(data []byte, topo topology) ([]iostatRow, error) {
 		if len(f) < iostatFirstLatencyColumn {
 			return nil, fmt.Errorf("zpool iostat: short line %q", line)
 		}
-		name := f[0]
-		_, isPool := topo[name]
-		_, inCurrent := topo[current][name]
-		if isPool && (current == "" || !inCurrent) {
-			current = name
-			rows = append(rows, iostatRow{pool: name, name: name, isPool: true, values: f[1:]})
-			continue
+		pool, isPool, err := topo.place(current, f[0])
+		if err != nil {
+			return nil, err
 		}
-		if current == "" {
-			return nil, fmt.Errorf("zpool iostat: row %q before any known pool", name)
-		}
-		if !inCurrent {
-			return nil, fmt.Errorf("%w: %q after pool %q", errUnknownRow, name, current)
-		}
-		rows = append(rows, iostatRow{pool: current, name: name, values: f[1:]})
+		current = pool
+		rows = append(rows, iostatRow{pool: pool, name: f[0], isPool: isPool, values: f[1:]})
 	}
 	return rows, nil
 }
@@ -134,13 +169,7 @@ func (j *iostatJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := parseIostat(res.Stdout, topo)
-	if errors.Is(err, errUnknownRow) {
-		if topo, err = j.cache.forceRefresh(ctx); err != nil {
-			return nil, fmt.Errorf("pool topology: %w", err)
-		}
-		rows, err = parseIostat(res.Stdout, topo)
-	}
+	rows, topo, err := parseWithTopology(ctx, j.cache, topo, res.Stdout, parseIostat)
 	if err != nil {
 		return nil, err
 	}
@@ -148,14 +177,10 @@ func (j *iostatJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	b.grow(len(rows) * (len(poolRates) + len(latencyColumns)))
 	for _, r := range rows {
 		rates, lat := poolRates, poolLatency
-		// The capacity leaves room for the op and queue labels of a latency.
-		labels := make([]string, 1, len(vdevLabels)+2)
-		labels[0] = r.pool
 		if !r.isPool {
-			info := topo[r.pool][r.name]
 			rates, lat = vdevRates, vdevLatency
-			labels = append(labels, r.name, info.VdevType, info.Class, info.Device, info.Disk)
 		}
+		labels := topo.iostatLabels(r.pool, r.name, r.isPool)
 		for i, d := range rates {
 			if v, ok := iostatValue(r.values, iostatFirstRateColumn+i); ok {
 				b.add(d, v, labels...)
