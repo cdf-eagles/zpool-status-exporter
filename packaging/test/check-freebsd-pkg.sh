@@ -133,9 +133,14 @@ for smart in NO YES; do
     service zpool_status_exporter onestart
     case "$smart" in YES) user=root ;; *) user=$account ;; esac
     expect_user "$user" "start with filters"
-    procstat -e "$(cat /var/run/zpool_status_exporter/exporter.pid)" |
-        grep -Fq "ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE=${expression}" ||
-        fail "the dataset expression did not reach the exporter unchanged as ${user}"
+    # procstat can fail at random with "Cannot allocate memory".
+    tries=0
+    until procstat -e "$(cat /var/run/zpool_status_exporter/exporter.pid)" |
+        grep -Fq "ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE=${expression}"; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 10 ] || fail "the dataset expression did not reach the exporter unchanged as ${user}"
+        sleep 1
+    done
     if fetch -q -T 5 -o - "http://${address}/metrics" | grep -q '^zfs_abd_'; then
         fail "a kernel statistic group is exported with an empty group list"
     fi
