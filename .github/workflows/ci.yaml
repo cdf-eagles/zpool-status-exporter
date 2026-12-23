@@ -286,6 +286,25 @@ jobs:
           sudo SMOKE_TEST_USER=zpool_status_exporter
           sh scripts/smoke-test.sh /usr/local/bin/zpool-status-exporter "${RUNNER_TEMP}/smoke/unprivileged"
 
+      # systemd ignores a directive that it does not know; verify fails on one.
+      - name: Install the exporter and its systemd units
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends smartmontools
+          sudo install -m 0755 "${RUNNER_TEMP}/zpool-status-exporter" /usr/bin/zpool-status-exporter
+          sudo install -m 0644 packaging/linux/*.service /usr/lib/systemd/system/
+          sudo systemctl daemon-reload
+          systemd-analyze verify --man=no --recursive-errors=no \
+            /usr/lib/systemd/system/zpool-status-exporter.service \
+            /usr/lib/systemd/system/zpool-status-exporter-unprivileged.service
+
+      - name: Run each systemd unit against a file-backed pool
+        run: |
+          set -euo pipefail
+          for unit in zpool-status-exporter zpool-status-exporter-unprivileged; do
+            sudo SMOKE_TEST_UNIT="${unit}" sh scripts/smoke-test.sh /usr/bin/zpool-status-exporter "${RUNNER_TEMP}/smoke/${unit}"
+          done
+
       - name: Upload the metrics and the captured command output
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-23
+  - The systemd units allow only the system calls of a normal service and the UNIX, IPv4, IPv6, and virtual machine socket (vsock) address families, and deny kernel modules and new namespaces. Found internally from backlog item 837.
+  - The systemd units set `ProtectHome=read-only` in place of `yes`, which would have made the exporter report every dataset mounted under `/home` or `/root` as not mounted. Continuous integration (CI) now runs both units against a real pool. Found internally from backlog item 837.
 - 2026-12-22
   - The pool collector exports each disk's last manual trim (`zfs_vdev_trim_*`), the last RAID-Z expansion (`zfs_pool_raidz_expand_*`) and device removal (`zfs_pool_removal_*`), and block-cloning savings (`zfs_pool_block_clone_*`). The test data is output of OpenZFS 2.4.2 on FreeBSD. Found internally from backlog item 830.
   - The README is split into shorter files: `docs/configuration.md`, `docs/collectors.md`, and `docs/metrics.md` for users, and `CONTRIBUTING.md` and `RELEASES.md` for development and releases. `UPDATE_DOCS=1 go test ./internal/collector -run TestMetricTable` now regenerates the metric table, in `docs/metrics.md`. Found internally from backlog item 843.
