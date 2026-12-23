@@ -61,7 +61,7 @@ on Linux.
 .It Cm kstat
 Other ZFS kernel statistics (kstat) for the ZFS Intent Log (ZIL), dmu_tx, zfetch, abd, dnode, and vdev mirror, and per-dataset I/O counters.
 .It Cm datasets
-Dataset space usage, from
+Dataset space usage, key and mount state, and the time of the last snapshot change, from
 .Xr zfs 8
 .Ql get .
 .It Cm smart
@@ -131,7 +131,7 @@ Enabled by default.
 Collect other ZFS kernel statistics.
 Enabled by default.
 .It Fl -collector.datasets
-Collect dataset space usage.
+Collect dataset space usage and state.
 Enabled by default.
 .It Fl -collector.smart
 Collect SMART data.

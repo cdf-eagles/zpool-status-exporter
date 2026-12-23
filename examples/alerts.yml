@@ -34,6 +34,36 @@ groups:
         annotations:
           summary: "ZFS pool {{ $labels.pool }} reports permanent data errors"
 
+      - alert: ZfsDatasetLocked
+        expr: zfs_dataset_key_available == 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The encryption key of ZFS dataset {{ $labels.dataset }} on {{ $labels.instance }} is not loaded"
+
+      # Absent for a dataset that ZFS is not set to mount, so 0 is a failure.
+      - alert: ZfsDatasetNotMounted
+        expr: >-
+          zfs_dataset_mounted == 0
+            unless on (instance, dataset) zfs_dataset_key_available == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ZFS dataset {{ $labels.dataset }} on {{ $labels.instance }} is not mounted"
+
+      # Name the datasets that have a snapshot schedule: one snapshot made by
+      # hand would alert forever. Removing old snapshots counts as a change, so
+      # this fires once pruning has stopped too.
+      - alert: ZfsSnapshotsStopped
+        expr: time() - zfs_dataset_snapshots_changed_timestamp_seconds{dataset=~"tank/scheduled(/.*)?"} > 2 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "No snapshot of ZFS dataset {{ $labels.dataset }} on {{ $labels.instance }} was made or removed in the last 2 days"
+
       # Notices count too, such as a pool feature that is not enabled.
       - alert: ZfsPoolNeedsAttention
         expr: >-
