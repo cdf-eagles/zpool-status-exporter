@@ -10,6 +10,8 @@
 #
 # zpool_status_exporter_enable (bool):          Set to YES to enable the service. Default: NO
 # zpool_status_exporter_listen_address (str):   Address and port to listen on. Default: ":10058"
+# zpool_status_exporter_web_config (path):      Web configuration file, for TLS and basic authentication.
+#                                               Default: "" (plain HTTP without authentication)
 # zpool_status_exporter_args (str):             Additional command-line arguments. Default: ""
 # zpool_status_exporter_smart (bool):           Set to NO to turn the SMART collector off. Default: YES
 # zpool_status_exporter_user (str):             User to run as. Default: root, or
@@ -25,6 +27,7 @@ load_rc_config "${name}"
 
 : "${zpool_status_exporter_enable:=NO}"
 : "${zpool_status_exporter_listen_address:=:10058}"
+: "${zpool_status_exporter_web_config:=}"
 : "${zpool_status_exporter_args:=}"
 : "${zpool_status_exporter_smart:=YES}"
 if checkyesno zpool_status_exporter_smart; then
@@ -33,6 +36,12 @@ if checkyesno zpool_status_exporter_smart; then
 else
     : "${zpool_status_exporter_user:=zpool_status_exporter}"
     zpool_status_exporter_smart_arg="--no-collector.smart"
+fi
+
+zpool_status_exporter_web_arg=""
+if [ -n "${zpool_status_exporter_web_config}" ]; then
+    required_files="${zpool_status_exporter_web_config}"
+    zpool_status_exporter_web_arg="--web.config.file=${zpool_status_exporter_web_config}"
 fi
 
 PATH="${PATH}:/sbin:/usr/sbin:/usr/local/sbin:/usr/local/bin"
@@ -50,7 +59,7 @@ pidfile="${piddir}/supervisor.pid"
 child_pidfile="${piddir}/exporter.pid"
 legacy_pidfile="/var/run/${name}_supervisor.pid"
 command="/usr/sbin/daemon"
-command_args="-f -r -S -T ${name} -P ${pidfile} -p ${child_pidfile} /usr/local/bin/zpool-status-exporter --web.listen-address=${zpool_status_exporter_listen_address} ${zpool_status_exporter_smart_arg} ${zpool_status_exporter_args}"
+command_args="-f -r -S -T ${name} -P ${pidfile} -p ${child_pidfile} /usr/local/bin/zpool-status-exporter --web.listen-address=${zpool_status_exporter_listen_address} ${zpool_status_exporter_web_arg} ${zpool_status_exporter_smart_arg} ${zpool_status_exporter_args}"
 start_precmd="${name}_prestart"
 stop_cmd="${name}_stop"
 

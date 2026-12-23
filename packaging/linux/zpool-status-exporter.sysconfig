@@ -1,2 +1,5 @@
 # Command-line arguments for zpool-status-exporter; see zpool-status-exporter(8).
+# For Transport Layer Security (TLS) and basic authentication, add a web
+# configuration file that the exporter's user can read:
+#   --web.config.file=/etc/zpool-status-exporter/web-config.yml
 ZPOOL_STATUS_EXPORTER_ARGS="--web.listen-address=:10058"
