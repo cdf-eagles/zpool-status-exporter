@@ -78,7 +78,8 @@ repository and are not repeated here.
   `packaging/linux` (systemd unit, sysconfig, scriptlets), and
   `packaging/nfpm.yaml` (RPM, signed with the package repository's OpenPGP
   key; `packaging/test/` checks it on AlmaLinux 9 and 10). Keep the manual
-  page in `docs/` in step with the flags.
+  page in `docs/` in step with the flags. The Linux smoke job runs both
+  systemd units, but on Ubuntu's systemd only.
 
 ## Branches and releases
 

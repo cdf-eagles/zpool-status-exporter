@@ -9,7 +9,10 @@
 #
 # With an output directory, the scraped metrics, the exporter's log, and the
 # command output the collectors read are saved there. With SMOKE_TEST_USER
-# set, the exporter runs as that user, who must be able to execute it.
+# set, the exporter runs as that user, who must be able to execute it. With
+# SMOKE_TEST_UNIT set to an installed systemd unit, without ".service", that
+# unit runs the exporter; the unit zpool-status-exporter also runs the smart
+# collector.
 
 set -eu
 
@@ -22,11 +25,13 @@ exporter=$1
 outdir=${2:-}
 port=${SMOKE_TEST_PORT:-19058}
 run_as=${SMOKE_TEST_USER:-}
+unit=${SMOKE_TEST_UNIT:-}
 listen="--web.listen-address=127.0.0.1:${port}"
 pool="zsesmoke$$"
 url="http://127.0.0.1:${port}"
 collectors="pool iostat iostat_histograms arc kstat datasets"
 exporter_pid=
+home=
 failed=0
 
 fail() {
@@ -40,6 +45,11 @@ fail() {
 if [ -n "$run_as" ]; then
     id "$run_as" > /dev/null 2>&1 || fail "no user ${run_as}"
 fi
+if [ -n "$unit" ]; then
+    systemctl cat "$unit" > /dev/null 2>&1 || fail "no unit ${unit}"
+    ! systemctl is-active -q "$unit" || fail "the unit ${unit} is already running"
+    drop_in="/run/systemd/system/${unit}.service.d"
+fi
 zpool status -j > /dev/null 2>&1 || fail "zpool status -j failed; OpenZFS 2.3 or later is needed"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/zse-smoke.XXXXXX")
@@ -51,7 +61,12 @@ metrics="${work}/metrics.txt"
 cleanup() {
     status=$?
     trap - EXIT
-    if [ -n "$exporter_pid" ]; then
+    if [ -n "$unit" ]; then
+        systemctl stop "$unit" || true
+        journalctl -u "$unit" -o cat --no-pager > "${work}/exporter.log" 2>&1 || true
+        rm -rf "$drop_in"
+        systemctl daemon-reload || true
+    elif [ -n "$exporter_pid" ]; then
         kill "$exporter_pid" 2> /dev/null || true
         wait "$exporter_pid" 2> /dev/null || true
         pkill -f -- "$listen" 2> /dev/null || true
@@ -66,6 +81,9 @@ cleanup() {
     if zpool list "$pool" > /dev/null 2>&1; then
         zpool destroy -f "$pool" || status=1
     fi
+    if [ -n "$home" ] && [ -d "$home" ]; then
+        rmdir "$home" || status=1
+    fi
     rm -rf "$work"
     exit "$status"
 }
@@ -77,6 +95,14 @@ fetch_url() {
         curl -fsS --max-time 10 "$1"
     else
         fetch -q -T 10 -o - "$1"
+    fi
+}
+
+show_log() {
+    if [ -n "$unit" ]; then
+        journalctl -u "$unit" -o cat --no-pager
+    else
+        cat "${work}/exporter.log"
     fi
 }
 
@@ -143,6 +169,27 @@ check_between() {
     fi
 }
 
+# check_smart
+# Passes when the exporter reads each disk that smartctl reads outside the
+# unit. Bits 0 and 1 of smartctl's exit status mean that it read nothing.
+check_smart() {
+    smart_disks=0
+    smartctl --scan-open > "${work}/scan.txt" || true
+    while read -r smart_path _ smart_type _; do
+        case "$smart_path" in
+            /dev/*) ;;
+            *) continue ;;
+        esac
+        smart_exit=0
+        smartctl -j -x -n standby -d "$smart_type" "$smart_path" > /dev/null || smart_exit=$?
+        if [ $((smart_exit & 3)) -eq 0 ]; then
+            smart_disks=$((smart_disks + 1))
+            check zfs_smart_device_up 1 "device=\"${smart_path##*/}\""
+        fi
+    done < "${work}/scan.txt"
+    echo "SMART: ${smart_disks} disk(s) readable outside the unit"
+}
+
 zpool version
 truncate -s 128M "${work}/disk0" "${work}/disk1"
 zpool create -m "${work}/mnt" "$pool" mirror "${work}/disk0" "${work}/disk1"
@@ -154,15 +201,33 @@ dd if=/dev/urandom of="${work}/key" bs=32 count=1 2> /dev/null
 zfs create -o encryption=on -o keyformat=raw -o keylocation="file://${work}/key" "${pool}/locked"
 zfs unmount "${pool}/locked"
 zfs unload-key "${pool}/locked"
+if [ -n "$unit" ]; then
+    home="/home/${pool}"
+    zfs create -o mountpoint="$home" "${pool}/home"
+fi
 zpool sync "$pool"
 zpool scrub -w "$pool"
 zpool trim -w "$pool"
 
 # PATH holds nothing, so the exporter must find its programs by absolute path.
 started=$(date +%s)
-set -- "$listen" --no-collector.smart --collect.interval=1s --collect.dataset-interval=1s \
+set -- "$listen" --collect.interval=1s --collect.dataset-interval=1s \
     --collector.iostat.histograms=vdev --collector.iostat.histogram-buckets=full
-if [ -z "$run_as" ]; then
+if [ -z "$unit" ]; then
+    set -- "$@" --no-collector.smart
+elif [ "$unit" = zpool-status-exporter ]; then
+    collectors="${collectors} smart"
+fi
+if [ -n "$unit" ]; then
+    mkdir -p "$drop_in"
+    cat > "${drop_in}/smoke-test.conf" << EOT
+[Service]
+EnvironmentFile=
+Environment="ZPOOL_STATUS_EXPORTER_ARGS=$*" PATH=/nonexistent
+EOT
+    systemctl daemon-reload
+    systemctl start "$unit"
+elif [ -z "$run_as" ]; then
     PATH=/nonexistent "$exporter" "$@" > "${work}/exporter.log" 2>&1 &
 elif command -v runuser > /dev/null 2>&1; then
     runuser -u "$run_as" -- env PATH=/nonexistent "$exporter" "$@" > "${work}/exporter.log" 2>&1 &
@@ -170,7 +235,15 @@ else
     su -m "$run_as" -c "exec env PATH=/nonexistent \"${exporter}\" $*" \
         > "${work}/exporter.log" 2>&1 &
 fi
-exporter_pid=$!
+if [ -n "$unit" ]; then
+    exporter_pid=$(systemctl show -p MainPID --value "$unit")
+    if [ "$exporter_pid" -eq 0 ]; then
+        show_log >&2
+        fail "the unit ${unit} did not start"
+    fi
+else
+    exporter_pid=$!
+fi
 
 tries=0
 while :; do
@@ -188,7 +261,7 @@ while :; do
     tries=$((tries + 1))
     if [ "$tries" -ge 60 ] || ! kill -0 "$exporter_pid" 2> /dev/null; then
         echo "smoke-test: still waiting for:${waiting}" >&2
-        cat "${work}/exporter.log" >&2
+        show_log >&2
         exit 1
     fi
     sleep 1
@@ -219,6 +292,9 @@ if [ -n "$outdir" ]; then
         Linux)
             capture lsblk.json lsblk -J -p -o NAME,PKNAME,TYPE,MODEL,SERIAL,WWN
             capture_kstat
+            if [ "$unit" = zpool-status-exporter ]; then
+                capture smartctl-scan-open.txt smartctl --scan-open
+            fi
             ;;
         *)
             echo "no platform capture for $(uname -s)"
@@ -228,10 +304,19 @@ fi
 
 pool_label="pool=\"${pool}\""
 data_label="dataset=\"${pool}/data\""
+file_label='vdev_type="file"'
 
 [ "$(fetch_url "${url}/healthz")" = ok ] || fail "/healthz did not answer ok"
 if [ -n "$run_as" ]; then
     echo "ok    the exporter runs as ${run_as}"
+fi
+if [ -n "$unit" ]; then
+    echo "ok    the unit ${unit} runs the exporter as $(id -nu "$(ps -o uid= -p "$process" | tr -d ' ')")"
+    check zfs_disk_info 1
+    check zfs_dataset_mounted 1 "$pool_label" "dataset=\"${pool}/home\""
+fi
+if [ "$unit" = zpool-status-exporter ]; then
+    check_smart
 fi
 
 check zpool_status_exporter_build_info 1
@@ -254,13 +339,13 @@ check zfs_pool_data_errors 0 "$pool_label"
 check zfs_pool_scan_state 1 "$pool_label" 'function="SCRUB"' 'state="FINISHED"'
 check zfs_pool_scan_end_time_seconds positive "$pool_label"
 check zfs_vdev_state 1 "$pool_label" 'vdev="mirror-0"' 'vdev_type="mirror"' 'state="ONLINE"'
-check zfs_vdev_state 1 "$pool_label" 'vdev_type="file"' 'state="ONLINE"'
-check zfs_vdev_size_bytes positive "$pool_label" 'vdev_type="file"'
-check zfs_vdev_read_errors 0 "$pool_label" 'vdev_type="file"'
-check zfs_vdev_trim_state 1 "$pool_label" 'vdev_type="file"' 'state="COMPLETE"'
-check zfs_vdev_trim_end_time_seconds positive "$pool_label" 'vdev_type="file"'
-check zfs_vdev_trim_trimmed_bytes positive "$pool_label" 'vdev_type="file"'
-check zfs_vdev_trim_errors_total 0 "$pool_label" 'vdev_type="file"'
+check zfs_vdev_state 1 "$pool_label" "$file_label" 'state="ONLINE"'
+check zfs_vdev_size_bytes positive "$pool_label" "$file_label"
+check zfs_vdev_read_errors 0 "$pool_label" "$file_label"
+check zfs_vdev_trim_state 1 "$pool_label" "$file_label" 'state="COMPLETE"'
+check zfs_vdev_trim_end_time_seconds positive "$pool_label" "$file_label"
+check zfs_vdev_trim_trimmed_bytes positive "$pool_label" "$file_label"
+check zfs_vdev_trim_errors_total 0 "$pool_label" "$file_label"
 check zfs_pool_block_clone_used_bytes any "$pool_label"
 check zfs_pool_block_clone_saved_bytes any "$pool_label"
 check zfs_pool_block_clone_ratio positive "$pool_label"
@@ -270,7 +355,7 @@ check zfs_vdev_write_operations_per_second any "$pool_label" 'vdev="mirror-0"'
 check zfs_pool_latency_histogram_seconds_count positive "$pool_label" 'op="write"' 'queue="disk"'
 check zfs_pool_latency_histogram_seconds_sum positive "$pool_label" 'op="write"' 'queue="disk"'
 check zfs_pool_latency_histogram_seconds_bucket positive "$pool_label" 'op="write"' 'queue="disk"' 'le="68.719476735"'
-check zfs_vdev_latency_histogram_seconds_count positive "$pool_label" 'vdev_type="file"' 'op="write"' 'queue="disk"'
+check zfs_vdev_latency_histogram_seconds_count positive "$pool_label" "$file_label" 'op="write"' 'queue="disk"'
 check zfs_arc_size positive
 check zfs_arc_c_max positive
 check zfs_abd_linear_cnt any
@@ -291,7 +376,7 @@ if grep '^zfs_dataset_mounted{' "$metrics" | grep -q "dataset=\"${pool}/off\""; 
 fi
 
 if [ "$failed" -ne 0 ]; then
-    cat "${work}/exporter.log" >&2
+    show_log >&2
     fail "one or more checks failed"
 fi
 echo "smoke-test: every check passed"
