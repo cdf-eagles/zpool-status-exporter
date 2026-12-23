@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-23
+  - The weekly Tool drift job also watches promtool. Found internally from backlog item 839.
   - The systemd units allow only the system calls of a normal service and the UNIX, IPv4, IPv6, and virtual machine socket (vsock) address families, and deny kernel modules and new namespaces. Found internally from backlog item 837.
   - The systemd units set `ProtectHome=read-only` in place of `yes`, which would have made the exporter report every dataset mounted under `/home` or `/root` as not mounted. Continuous integration (CI) now runs both units against a real pool. Found internally from backlog item 837.
 - 2026-12-22

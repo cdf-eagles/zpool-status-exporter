@@ -129,32 +129,45 @@ func (s *smartJSON) selfTests() []selfTestEntry {
 	if hasOn {
 		onSeconds = s.PowerOnTime.Hours*3600 + s.PowerOnTime.Minutes*60
 	}
-	var out []selfTestEntry
-	if t := s.ataSelfTestTable(); t != nil {
-		for _, e := range t.Table {
-			passed, ok := ataOutcome(e.Status.Value)
-			if !ok {
-				continue
-			}
-			en := selfTestEntry{typ: ataTestType(e.Type.Value), passed: passed, hasAge: hasOn}
-			if hasOn {
-				en.age = ataSelfTestAgeHours(math.Floor(onSeconds/3600), e.LifetimeHours) * 3600
-			}
-			out = append(out, en)
-		}
+	return append(s.ataSelfTests(onSeconds, hasOn), s.nvmeSelfTests(onSeconds, hasOn)...)
+}
+
+func (s *smartJSON) ataSelfTests(onSeconds float64, hasOn bool) []selfTestEntry {
+	t := s.ataSelfTestTable()
+	if t == nil {
+		return nil
 	}
-	if l := s.NVMeSelfTestLog; l != nil {
-		for _, e := range l.Table {
-			passed, ok := nvmeOutcome(e.Result.Value)
-			if !ok {
-				continue
-			}
-			en := selfTestEntry{typ: nvmeTestType(e.Code.Value), passed: passed}
-			if age := onSeconds - e.PowerOnHours*3600; hasOn && age >= 0 {
-				en.age, en.hasAge = age, true
-			}
-			out = append(out, en)
+	var out []selfTestEntry
+	for _, e := range t.Table {
+		passed, ok := ataOutcome(e.Status.Value)
+		if !ok {
+			continue
 		}
+		en := selfTestEntry{typ: ataTestType(e.Type.Value), passed: passed, hasAge: hasOn}
+		if hasOn {
+			en.age = ataSelfTestAgeHours(math.Floor(onSeconds/3600), e.LifetimeHours) * 3600
+		}
+		out = append(out, en)
+	}
+	return out
+}
+
+func (s *smartJSON) nvmeSelfTests(onSeconds float64, hasOn bool) []selfTestEntry {
+	l := s.NVMeSelfTestLog
+	if l == nil {
+		return nil
+	}
+	var out []selfTestEntry
+	for _, e := range l.Table {
+		passed, ok := nvmeOutcome(e.Result.Value)
+		if !ok {
+			continue
+		}
+		en := selfTestEntry{typ: nvmeTestType(e.Code.Value), passed: passed}
+		if age := onSeconds - e.PowerOnHours*3600; hasOn && age >= 0 {
+			en.age, en.hasAge = age, true
+		}
+		out = append(out, en)
 	}
 	return out
 }

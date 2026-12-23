@@ -35,9 +35,9 @@ func TestPoolCollectorLinux(t *testing.T) {
 	want(t, got, `zfs_pool_needs_attention{pool="tank"}`, 0)
 	want(t, got, `zfs_pool_scan_state{function="SCRUB",pool="tank",state="FINISHED"}`, 1)
 	want(t, got, `zfs_pool_scan_examined_bytes{pool="tank"}`, 8564736)
-	want(t, got, vdevKey("zfs_vdev_allocated_bytes", "tank", "mirror-0", "mirror", "normal", "", ""), 8679936)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "tank", "/tmp/zse-smoke.fTVxtu/disk1", "file", "normal", "disk1", ""), 134217728)
-	want(t, got, vdevKey("zfs_vdev_state", "tank", "/tmp/zse-smoke.fTVxtu/disk1", "file", "normal", "disk1", "", `state="ONLINE"`), 1)
+	want(t, got, vdevKey("zfs_vdev_allocated_bytes", vdevID{"tank", "mirror-0", "mirror", "normal", "", ""}), 8679936)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"tank", "/tmp/zse-smoke.fTVxtu/disk1", "file", "normal", "disk1", ""}), 134217728)
+	want(t, got, vdevKey("zfs_vdev_state", vdevID{"tank", "/tmp/zse-smoke.fTVxtu/disk1", "file", "normal", "disk1", ""}, `state="ONLINE"`), 1)
 }
 
 func TestIostatCollectorLinux(t *testing.T) {
@@ -47,8 +47,8 @@ func TestIostatCollectorLinux(t *testing.T) {
 	want(t, got, `zfs_pool_read_operations_per_second{pool="tank"}`, 76)
 	want(t, got, `zfs_pool_write_bytes_per_second{pool="tank"}`, 10854091)
 	want(t, got, `zfs_pool_latency_seconds{op="read",pool="tank",queue="total"}`, 0.001405313)
-	want(t, got, vdevKey("zfs_vdev_write_operations_per_second", "tank", "mirror-0", "mirror", "normal", "", ""), 675)
-	want(t, got, vdevKey("zfs_vdev_read_bytes_per_second", "tank", "/tmp/zse-smoke.fTVxtu/disk0", "file", "normal", "disk0", ""), 4157577)
+	want(t, got, vdevKey("zfs_vdev_write_operations_per_second", vdevID{"tank", "mirror-0", "mirror", "normal", "", ""}), 675)
+	want(t, got, vdevKey("zfs_vdev_read_bytes_per_second", vdevID{"tank", "/tmp/zse-smoke.fTVxtu/disk0", "file", "normal", "disk0", ""}), 4157577)
 }
 
 func TestDatasetCollectorLinux(t *testing.T) {

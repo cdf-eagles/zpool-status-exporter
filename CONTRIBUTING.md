@@ -79,7 +79,7 @@ Jobs of the continuous integration (CI) workflow, `.github/workflows/ci.yaml`:
 | Smoke test on FreeBSD | The smoke test, and the package and its rc script with and without the smart collector (`packaging/test/check-freebsd-pkg.sh`), on the oldest and the newest supported release (15.1 and 15.2) |
 | Snyk | Fails on a high or critical issue in `go.mod` or `ci/requirements.txt` |
 | SonarCloud | Sends the analysis and test coverage, and fails when the quality gate does, which includes 80 percent coverage of new code. Runs on `main` and on this repository's own pull requests |
-| Tool drift | Weekly; opens an issue when Go, Python, gitleaks, or the Snyk command-line tool is behind its latest release |
+| Tool drift | Weekly; opens an issue when Go, Python, gitleaks, promtool, or the Snyk command-line tool is behind its latest release |
 
 The smoke tests run as root and as the `zpool_status_exporter` user, and upload
 the metrics and the command output as an artifact.

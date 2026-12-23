@@ -59,48 +59,44 @@ func (p *LinuxPlatform) Devices(ctx context.Context) (DeviceMap, error) {
 	if err := json.Unmarshal(res.Stdout, &out); err != nil {
 		return DeviceMap{}, fmt.Errorf("parse lsblk JSON: %w", err)
 	}
-	disks := map[string]Disk{}
-	parents := map[string]string{}
-	var walk func(devs []lsblkDevice)
-	walk = func(devs []lsblkDevice) {
-		for _, d := range devs {
-			base := path.Base(d.Name)
-			if d.Type == "disk" {
-				disks[base] = Disk{
-					Name:   base,
-					Model:  deref(d.Model),
-					Serial: deref(d.Serial),
-					WWN:    strings.TrimPrefix(strings.ToLower(deref(d.WWN)), "0x"),
-				}
-			}
-			if pk := deref(d.PKName); pk != "" {
-				parents[base] = path.Base(pk)
-			}
-			walk(d.Children)
-		}
-	}
-	walk(out.BlockDevices)
-
+	disks, parents := map[string]Disk{}, map[string]string{}
+	addBlockDevices(out.BlockDevices, disks, parents)
 	eval := p.EvalSymlinks
 	if eval == nil {
 		eval = filepath.EvalSymlinks
 	}
 	return DeviceMap{Disks: disks, resolve: func(vdevPath string) (string, string) {
-		real := vdevPath
-		if r, err := eval(vdevPath); err == nil {
-			real = r
+		if resolved, err := eval(vdevPath); err == nil {
+			vdevPath = resolved
 		}
-		dev := path.Base(real)
+		dev := path.Base(vdevPath)
 		if _, ok := disks[dev]; ok {
 			return dev, dev
 		}
-		if parent, ok := parents[dev]; ok {
-			if _, isDisk := disks[parent]; isDisk {
-				return dev, parent
-			}
+		if _, ok := disks[parents[dev]]; ok {
+			return dev, parents[dev]
 		}
 		return dev, ""
 	}}, nil
+}
+
+// addBlockDevices adds the disks below devs, and the parent of each device.
+func addBlockDevices(devs []lsblkDevice, disks map[string]Disk, parents map[string]string) {
+	for _, d := range devs {
+		base := path.Base(d.Name)
+		if d.Type == "disk" {
+			disks[base] = Disk{
+				Name:   base,
+				Model:  deref(d.Model),
+				Serial: deref(d.Serial),
+				WWN:    strings.TrimPrefix(strings.ToLower(deref(d.WWN)), "0x"),
+			}
+		}
+		if pk := deref(d.PKName); pk != "" {
+			parents[base] = path.Base(pk)
+		}
+		addBlockDevices(d.Children, disks, parents)
+	}
 }
 
 func (p *LinuxPlatform) kstatFS() fs.FS {
@@ -146,35 +142,52 @@ func (p *LinuxPlatform) Kstats(context.Context) (KstatSnapshot, error) {
 		if !e.IsDir() {
 			continue
 		}
-		pk := PoolKstats{Pool: e.Name(), IOStats: map[string]float64{}}
-		if data, err := fs.ReadFile(fsys, e.Name()+"/iostats"); err == nil {
-			if stats, _, err := parseProcKstat(data); err == nil {
-				pk.IOStats = stats
-			}
-		}
-		files, err := fs.ReadDir(fsys, e.Name())
+		pk, err := readPoolKstats(fsys, e.Name())
 		if err != nil {
-			return snap, fmt.Errorf("read %s: %w", e.Name(), err)
-		}
-		for _, f := range files {
-			if f.IsDir() || !strings.HasPrefix(f.Name(), "objset-") {
-				continue
-			}
-			data, err := fs.ReadFile(fsys, e.Name()+"/"+f.Name())
-			if err != nil {
-				continue
-			}
-			stats, strs, err := parseProcKstat(data)
-			if err != nil || strs["dataset_name"] == "" {
-				continue
-			}
-			pk.Datasets = append(pk.Datasets, DatasetKstats{Name: strings.Clone(strs["dataset_name"]), Stats: stats})
+			return snap, err
 		}
 		if len(pk.IOStats) > 0 || len(pk.Datasets) > 0 {
 			snap.Pools = append(snap.Pools, pk)
 		}
 	}
 	return snap, nil
+}
+
+// readPoolKstats reads the I/O statistics and the datasets of one pool.
+func readPoolKstats(fsys fs.FS, pool string) (PoolKstats, error) {
+	pk := PoolKstats{Pool: pool, IOStats: map[string]float64{}}
+	if data, err := fs.ReadFile(fsys, pool+"/iostats"); err == nil {
+		if stats, _, err := parseProcKstat(data); err == nil {
+			pk.IOStats = stats
+		}
+	}
+	files, err := fs.ReadDir(fsys, pool)
+	if err != nil {
+		return pk, fmt.Errorf("read %s: %w", pool, err)
+	}
+	for _, f := range files {
+		if f.IsDir() || !strings.HasPrefix(f.Name(), "objset-") {
+			continue
+		}
+		if ds, ok := readObjset(fsys, pool+"/"+f.Name()); ok {
+			pk.Datasets = append(pk.Datasets, ds)
+		}
+	}
+	return pk, nil
+}
+
+// readObjset reads the counters of one dataset; ok is false for a file that
+// cannot be read or names no dataset.
+func readObjset(fsys fs.FS, name string) (ds DatasetKstats, ok bool) {
+	data, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return ds, false
+	}
+	stats, strs, err := parseProcKstat(data)
+	if err != nil || strs["dataset_name"] == "" {
+		return ds, false
+	}
+	return DatasetKstats{Name: strings.Clone(strs["dataset_name"]), Stats: stats}, true
 }
 
 // kstatTypeString is the SPL kstat data type for character strings.
@@ -198,26 +211,28 @@ func parseProcKstat(data []byte) (map[string]float64, map[string]string, error) 
 			}
 			continue
 		}
-		if len(f) < 2 {
-			continue
-		}
-		typ, err := strconv.Atoi(f[1])
-		if err != nil {
-			continue
-		}
-		if typ == kstatTypeString {
-			strs[f[0]] = strings.Join(f[2:], " ")
-			continue
-		}
-		if len(f) != 3 {
-			continue
-		}
-		if v, err := strconv.ParseFloat(f[2], 64); err == nil {
-			nums[f[0]] = v
-		}
+		addProcStat(f, nums, strs)
 	}
 	if !seenHeader {
 		return nil, nil, fmt.Errorf("no %q header line", "name type data")
 	}
 	return nums, strs, nil
+}
+
+// addProcStat adds the statistic of one line, split into its fields.
+func addProcStat(f []string, nums map[string]float64, strs map[string]string) {
+	if len(f) < 2 {
+		return
+	}
+	typ, err := strconv.Atoi(f[1])
+	if err != nil {
+		return
+	}
+	if typ == kstatTypeString {
+		strs[f[0]] = strings.Join(f[2:], " ")
+	} else if len(f) == 3 {
+		if v, err := strconv.ParseFloat(f[2], 64); err == nil {
+			nums[f[0]] = v
+		}
+	}
 }

@@ -63,26 +63,29 @@ fi
 
 # configure <smart: YES or NO>
 configure() {
-    sysrc zpool_status_exporter_smart="$1" zpool_status_exporter_listen_address="$address" > /dev/null
+    configure_smart=$1
+    sysrc zpool_status_exporter_smart="$configure_smart" zpool_status_exporter_listen_address="$address" > /dev/null
 }
 
 # expect_user <user> <case>: the exporter answers, and only that user runs it.
 expect_user() {
+    expect_name=$1
+    expect_case=$2
     tries=0
     until fetch -q -T 5 -o - "http://${address}/metrics" 2> /dev/null |
         grep -q '^zfs_exporter_collector_up{collector="arc"} 1$'; do
         tries=$((tries + 1))
-        [ "$tries" -lt 30 ] || fail "no metrics: $2"
+        [ "$tries" -lt 30 ] || fail "no metrics: ${expect_case}"
         sleep 1
     done
-    pgrep -u "$1" -f "$exporter" > /dev/null || fail "the exporter does not run as $1: $2"
+    pgrep -u "$expect_name" -f "$exporter" > /dev/null || fail "the exporter does not run as ${expect_name}: ${expect_case}"
     for other in root "$account"; do
-        if [ "$other" != "$1" ] && pgrep -u "$other" -f "$exporter" > /dev/null; then
-            fail "an exporter still runs as ${other}: $2"
+        if [ "$other" != "$expect_name" ] && pgrep -u "$other" -f "$exporter" > /dev/null; then
+            fail "an exporter still runs as ${other}: ${expect_case}"
         fi
     done
     service zpool_status_exporter onestatus
-    echo "ok: runs as $1: $2"
+    echo "ok: runs as ${expect_name}: ${expect_case}"
 }
 
 stop_and_check() {

@@ -23,7 +23,7 @@ func collectOperations(t *testing.T, name string) map[string]float64 {
 }
 
 func trimKey(name, file, class string, extra ...string) string {
-	return vdevKey(name, "tank", "/var/tmp/pool/"+file, "file", class, "/var/tmp/pool/"+file, "", extra...)
+	return vdevKey(name, vdevID{"tank", "/var/tmp/pool/" + file, "file", class, "/var/tmp/pool/" + file, ""}, extra...)
 }
 
 func TestTrimStates(t *testing.T) {

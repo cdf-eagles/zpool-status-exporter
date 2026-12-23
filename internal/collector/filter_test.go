@@ -88,59 +88,50 @@ func removed(t *testing.T, all, got map[string]float64) []string {
 	return out
 }
 
+func inDatapoolVM(series string) bool {
+	return strings.HasPrefix(series, "zfs_dataset_") &&
+		(strings.Contains(series, `dataset="datapool/vm"`) || strings.Contains(series, `dataset="datapool/vm/`))
+}
+
+func inOtherDatasets(series string) bool {
+	return strings.HasPrefix(series, "zfs_dataset_") && !strings.Contains(series, `dataset="datapool"`)
+}
+
+func inOtherKstatGroups(series string) bool {
+	return slices.ContainsFunc(KstatGroups(), func(g string) bool {
+		return g != "zil" && strings.HasPrefix(series, "zfs_"+g+"_")
+	})
+}
+
+func isAttributeLimit(series string) bool {
+	return strings.HasPrefix(series, "zfs_smart_attribute_worst{") || strings.HasPrefix(series, "zfs_smart_attribute_threshold{")
+}
+
 func TestFiltersRemoveOnlyTheirSeries(t *testing.T) {
 	all := exportedWith(t, func(*Config) {})
-	cases := map[string]struct {
+	cases := []struct {
+		name   string
 		mutate func(*Config)
 		mine   func(series string) bool
 	}{
-		"exclude": {
-			func(c *Config) { c.DatasetExclude = "datapool/vm(/.*)?" },
-			func(s string) bool {
-				return strings.HasPrefix(s, "zfs_dataset_") &&
-					(strings.Contains(s, `dataset="datapool/vm"`) || strings.Contains(s, `dataset="datapool/vm/`))
-			},
-		},
-		"include": {
-			func(c *Config) { c.DatasetInclude = "datapool" },
-			func(s string) bool {
-				return strings.HasPrefix(s, "zfs_dataset_") && !strings.Contains(s, `dataset="datapool"`)
-			},
-		},
-		"kstat groups": {
-			func(c *Config) { c.KstatGroups = "zil" },
-			func(s string) bool {
-				for _, g := range KstatGroups() {
-					if g != "zil" && strings.HasPrefix(s, "zfs_"+g+"_") {
-						return true
-					}
-				}
-				return false
-			},
-		},
-		"attribute limits": {
-			func(c *Config) { c.SMARTAttributeLimits = false },
-			func(s string) bool {
-				return strings.HasPrefix(s, "zfs_smart_attribute_worst{") || strings.HasPrefix(s, "zfs_smart_attribute_threshold{")
-			},
-		},
+		{"exclude", func(c *Config) { c.DatasetExclude = "datapool/vm(/.*)?" }, inDatapoolVM},
+		{"include", func(c *Config) { c.DatasetInclude = "datapool" }, inOtherDatasets},
+		{"kstat groups", func(c *Config) { c.KstatGroups = "zil" }, inOtherKstatGroups},
+		{"attribute limits", func(c *Config) { c.SMARTAttributeLimits = false }, isAttributeLimit},
 	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var expected []string
+			for series := range all {
+				if c.mine(series) {
+					expected = append(expected, series)
+				}
+			}
 			got := removed(t, all, exportedWith(t, c.mutate))
-			for _, s := range got {
-				if !c.mine(s) {
-					t.Errorf("removed %s", s)
-				}
-			}
-			wantRemoved := 0
-			for s := range all {
-				if c.mine(s) {
-					wantRemoved++
-				}
-			}
-			if wantRemoved == 0 || len(got) != wantRemoved {
-				t.Fatalf("removed %d series, want %d", len(got), wantRemoved)
+			slices.Sort(expected)
+			slices.Sort(got)
+			if len(expected) == 0 || !slices.Equal(got, expected) {
+				t.Fatalf("removed %d series, want %d:\n%v", len(got), len(expected), got)
 			}
 		})
 	}

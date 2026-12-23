@@ -70,8 +70,8 @@ func TestIostatHistogramVdevs(t *testing.T) {
 	// 5 reads of 32768 to 65535 ns and 4 of 65536 to 131071 ns.
 	want(t, got, name+`_sum{op="read",pool="tank",queue="total"}`, (5*49152+4*98304)/1e9)
 
-	log := vdevKey("zfs_vdev_latency_histogram_seconds_count", "tank", "/var/tmp/disks/b2", "file", "log", "", "", `op="write"`, `queue="disk"`)
-	mirror := vdevKey("zfs_vdev_latency_histogram_seconds_count", "tank", "mirror-0", "mirror", "normal", "", "", `op="write"`, `queue="disk"`)
+	log := vdevKey("zfs_vdev_latency_histogram_seconds_count", vdevID{"tank", "/var/tmp/disks/b2", "file", "log", "", ""}, `op="write"`, `queue="disk"`)
+	mirror := vdevKey("zfs_vdev_latency_histogram_seconds_count", vdevID{"tank", "mirror-0", "mirror", "normal", "", ""}, `op="write"`, `queue="disk"`)
 	if got[log] == 0 || got[mirror] == 0 || got[log] == got[mirror] {
 		t.Fatalf("log = %v, mirror = %v", got[log], got[mirror])
 	}

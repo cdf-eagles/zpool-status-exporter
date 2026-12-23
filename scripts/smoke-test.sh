@@ -91,10 +91,11 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 fetch_url() {
+    fetch_from=$1
     if command -v curl > /dev/null 2>&1; then
-        curl -fsS --max-time 10 "$1"
+        curl -fsS --max-time 10 "$fetch_from"
     else
-        fetch -q -T 10 -o - "$1"
+        fetch -q -T 10 -o - "$fetch_from"
     fi
 }
 

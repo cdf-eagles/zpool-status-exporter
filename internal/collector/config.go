@@ -46,13 +46,13 @@ type Config struct {
 	now func() time.Time
 }
 
-// Jobs builds the scheduled jobs for the enabled collectors.
-func Jobs(cfg Config) ([]ScheduledJob, error) {
+// check fills in the defaults and rejects a configuration that cannot run.
+func (cfg *Config) check() error {
 	if cfg.Runner == nil {
-		return nil, errors.New("collector: no runner")
+		return errors.New("collector: no runner")
 	}
 	if cfg.Platform == nil {
-		return nil, errors.New("collector: no platform")
+		return errors.New("collector: no platform")
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
@@ -61,15 +61,22 @@ func Jobs(cfg Config) ([]ScheduledJob, error) {
 		cfg.now = time.Now
 	}
 	if cfg.Interval < time.Second {
-		return nil, fmt.Errorf("collector: interval %s is shorter than 1s", cfg.Interval)
+		return fmt.Errorf("collector: interval %s is shorter than 1s", cfg.Interval)
 	}
 	if cfg.Interval%time.Second != 0 {
-		return nil, fmt.Errorf("collector: interval %s is not a whole number of seconds", cfg.Interval)
+		return fmt.Errorf("collector: interval %s is not a whole number of seconds", cfg.Interval)
 	}
 	if cfg.DatasetInterval <= 0 || cfg.SmartInterval <= 0 || cfg.Timeout <= 0 {
-		return nil, errors.New("collector: intervals and timeout must be positive")
+		return errors.New("collector: intervals and timeout must be positive")
 	}
+	return nil
+}
 
+// Jobs builds the scheduled jobs for the enabled collectors.
+func Jobs(cfg Config) ([]ScheduledJob, error) {
+	if err := cfg.check(); err != nil {
+		return nil, err
+	}
 	datasets, err := newDatasetFilter(cfg.DatasetInclude, cfg.DatasetExclude)
 	if err != nil {
 		return nil, err

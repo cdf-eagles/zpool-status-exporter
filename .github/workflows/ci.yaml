@@ -521,4 +521,4 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: cdf-eagles/.github/.github/workflows/tool-drift.yaml@a3ceea039aa09885488009ee39ac07d9e7cfdefe  # v1.1.1
+    uses: cdf-eagles/.github/.github/workflows/tool-drift.yaml@361f01a6e0d17a4897f64d0a9ead5aa5769cc160  # v1.1.2

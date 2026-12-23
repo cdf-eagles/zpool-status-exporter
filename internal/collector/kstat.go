@@ -54,11 +54,7 @@ func (j *arcJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 		return nil, fmt.Errorf("ARC statistics: %w", err)
 	}
 	var b batch
-	stats := snap.Misc["arcstats"]
-	b.grow(len(stats))
-	for _, name := range sortedKeys(stats) {
-		b.addDynamic(arcFamily, name, prometheus.UntypedValue, stats[name])
-	}
+	emitMisc(&b, arcFamily, snap.Misc["arcstats"])
 	return b.metrics, b.err()
 }
 
@@ -79,29 +75,39 @@ func (j *kstatJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	}
 	var b batch
 	for _, group := range j.groups {
-		stats := snap.Misc[group]
-		b.grow(len(stats))
-		for _, name := range sortedKeys(stats) {
-			b.addDynamic(kstatFamilies[group], name, prometheus.UntypedValue, stats[name])
-		}
+		emitMisc(&b, kstatFamilies[group], snap.Misc[group])
 	}
 	for _, p := range snap.Pools {
-		b.grow(len(p.IOStats) + len(p.Datasets)*len(datasetCounters))
-		for _, name := range sortedKeys(p.IOStats) {
-			b.addDynamic(poolIOFamily, name, prometheus.CounterValue, p.IOStats[name], p.Pool)
+		j.emitPool(&b, p)
+	}
+	return b.metrics, b.err()
+}
+
+// emitMisc exports the statistics of one misc kstat group.
+func emitMisc(b *batch, family DynamicFamily, stats map[string]float64) {
+	b.grow(len(stats))
+	for _, name := range sortedKeys(stats) {
+		b.addDynamic(family, name, prometheus.UntypedValue, stats[name])
+	}
+}
+
+// emitPool exports the I/O statistics of a pool and the counters of the
+// datasets that the filter keeps.
+func (j *kstatJob) emitPool(b *batch, p PoolKstats) {
+	b.grow(len(p.IOStats) + len(p.Datasets)*len(datasetCounters))
+	for _, name := range sortedKeys(p.IOStats) {
+		b.addDynamic(poolIOFamily, name, prometheus.CounterValue, p.IOStats[name], p.Pool)
+	}
+	seen := make(map[string]bool, len(p.Datasets))
+	for _, ds := range p.Datasets {
+		if seen[ds.Name] || !j.datasets.keeps(ds.Name) {
+			continue
 		}
-		seen := make(map[string]bool, len(p.Datasets))
-		for _, ds := range p.Datasets {
-			if seen[ds.Name] || !j.datasets.keeps(ds.Name) {
-				continue
-			}
-			seen[ds.Name] = true
-			for _, c := range datasetCounters {
-				if v, ok := ds.Stats[c.stat]; ok {
-					b.add(c.def, v, p.Pool, ds.Name)
-				}
+		seen[ds.Name] = true
+		for _, c := range datasetCounters {
+			if v, ok := ds.Stats[c.stat]; ok {
+				b.add(c.def, v, p.Pool, ds.Name)
 			}
 		}
 	}
-	return b.metrics, b.err()
 }
