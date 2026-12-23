@@ -131,6 +131,22 @@ groups:
         annotations:
           summary: "The SMART error log of {{ $labels.device }} gained entries in the last day"
 
+      # Serial Attached SCSI (SAS) and other SCSI disks have no attributes or
+      # error log entries; these two are their early signs.
+      - alert: SmartScsiDefectsGrowing
+        expr: delta(zfs_smart_scsi_grown_defects[7d]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "SCSI disk {{ $labels.device }} on {{ $labels.instance }} found new defects in the last 7 days"
+
+      - alert: SmartScsiUncorrectedErrors
+        expr: increase(zfs_smart_scsi_errors_uncorrected_total[1d]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "SCSI disk {{ $labels.device }} on {{ $labels.instance }} had {{ $labels.operation }} errors it could not correct in the last day"
+
       - alert: SmartSelfTestFailed
         expr: zfs_smart_self_test_passed == 0
         labels:

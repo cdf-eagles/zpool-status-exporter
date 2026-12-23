@@ -188,6 +188,34 @@ tests:
             exp_annotations:
               summary: "The SMART error log of grown gained entries in the last day"
 
+  - name: new defects and new uncorrected errors of a SCSI disk alert, and old ones do not
+    interval: 1m
+    input_series:
+      - series: 'zfs_smart_scsi_grown_defects{instance="a", device="new"}'
+        values: '0x60 2x60'
+      - series: 'zfs_smart_scsi_grown_defects{instance="a", device="old"}'
+        values: '260x120'
+      - series: 'zfs_smart_scsi_errors_uncorrected_total{instance="a", device="new", operation="read"}'
+        values: '1x60 3x60'
+      - series: 'zfs_smart_scsi_errors_uncorrected_total{instance="a", device="old", operation="write"}'
+        values: '535x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: SmartScsiDefectsGrowing
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: SmartScsiDefectsGrowing
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: new}
+            exp_annotations:
+              summary: "SCSI disk new on a found new defects in the last 7 days"
+      - eval_time: 90m
+        alertname: SmartScsiUncorrectedErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, device: new, operation: read}
+            exp_annotations:
+              summary: "SCSI disk new on a had read errors it could not correct in the last day"
+
   - name: a collector that fails every other run alerts
     interval: 1m
     input_series:
