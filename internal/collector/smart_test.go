@@ -12,7 +12,7 @@ import (
 )
 
 func newSmartJob(run runner.Runner) *smartJob {
-	return &smartJob{run: run, smartctl: "smartctl", platform: freebsdPlatform(run), cmdTimeout: time.Second, logger: discard()}
+	return &smartJob{run: run, smartctl: "smartctl", platform: freebsdPlatform(run), cmdTimeout: time.Second, logger: discard(), attributeLimits: true}
 }
 
 func TestSmartCollectorFreeBSD(t *testing.T) {

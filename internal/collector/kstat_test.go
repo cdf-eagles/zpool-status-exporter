@@ -22,7 +22,7 @@ func TestARCCollectorFreeBSD(t *testing.T) {
 }
 
 func TestKstatCollectorFreeBSD(t *testing.T) {
-	got := collect(t, &kstatJob{platform: freebsdPlatform(freebsdFake(t))})
+	got := collect(t, &kstatJob{platform: freebsdPlatform(freebsdFake(t)), groups: kstatMiscGroups})
 	want(t, got, `zfs_zil_zil_commit_count{}`, 12226652)
 	want(t, got, `zfs_fm_erpt_dropped{}`, 0)
 	want(t, got, `zfs_pool_iostats_arc_read_bytes_total{pool="datapool"}`, 955842125824)
@@ -81,7 +81,7 @@ func TestFreeBSDKstatErrors(t *testing.T) {
 	if _, err := (&arcJob{platform: p}).Collect(context.Background()); err == nil {
 		t.Fatal("arc job must fail")
 	}
-	if _, err := (&kstatJob{platform: p}).Collect(context.Background()); err == nil {
+	if _, err := (&kstatJob{platform: p, groups: kstatMiscGroups}).Collect(context.Background()); err == nil {
 		t.Fatal("kstat job must fail")
 	}
 	f.Set(cmdARC, runner.Response{Err: errors.New("exec")})
@@ -114,7 +114,7 @@ func TestLinuxKstats(t *testing.T) {
 		t.Fatalf("arc metric count = %d, want 147", n)
 	}
 
-	got = collect(t, &kstatJob{platform: p})
+	got = collect(t, &kstatJob{platform: p, groups: kstatMiscGroups})
 	want(t, got, `zfs_zil_zil_commit_count{}`, 4)
 	want(t, got, `zfs_pool_iostats_arc_write_bytes_total{pool="tank"}`, 8602692)
 	want(t, got, `zfs_dataset_written_bytes_total{dataset="tank/data",pool="tank"}`, 8388608)

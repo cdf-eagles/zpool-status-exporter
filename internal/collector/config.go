@@ -28,6 +28,16 @@ type Config struct {
 	Datasets bool
 	SMART    bool
 
+	// DatasetInclude and DatasetExclude are regular expressions that match a
+	// whole dataset name; empty means every dataset and none.
+	DatasetInclude string
+	DatasetExclude string
+	// KstatGroups is a comma-separated list of names from KstatGroups.
+	KstatGroups string
+	// SMARTAttributeLimits exports the worst and threshold values of ATA
+	// SMART attributes.
+	SMARTAttributeLimits bool
+
 	now func() time.Time
 }
 
@@ -55,6 +65,15 @@ func Jobs(cfg Config) ([]ScheduledJob, error) {
 		return nil, errors.New("collector: intervals and timeout must be positive")
 	}
 
+	datasets, err := newDatasetFilter(cfg.DatasetInclude, cfg.DatasetExclude)
+	if err != nil {
+		return nil, err
+	}
+	kstatGroups, err := parseKstatGroups(cfg.KstatGroups)
+	if err != nil {
+		return nil, err
+	}
+
 	pool := &poolJob{run: cfg.Runner, zpool: cfg.Paths.Zpool, platform: cfg.Platform, logger: cfg.Logger}
 	cache := &topologyCache{maxAge: 3 * cfg.Interval, now: cfg.now, refresh: pool.topology}
 	pool.cache = cache
@@ -74,11 +93,15 @@ func Jobs(cfg Config) ([]ScheduledJob, error) {
 		jobs = append(jobs, ScheduledJob{Job: &arcJob{platform: cfg.Platform}, Interval: cfg.Interval, Timeout: cfg.Timeout})
 	}
 	if cfg.Kstat {
-		jobs = append(jobs, ScheduledJob{Job: &kstatJob{platform: cfg.Platform}, Interval: cfg.Interval, Timeout: cfg.Timeout})
+		jobs = append(jobs, ScheduledJob{
+			Job:      &kstatJob{platform: cfg.Platform, groups: kstatGroups, datasets: datasets},
+			Interval: cfg.Interval,
+			Timeout:  cfg.Timeout,
+		})
 	}
 	if cfg.Datasets {
 		jobs = append(jobs, ScheduledJob{
-			Job:      &datasetJob{run: cfg.Runner, zfs: cfg.Paths.Zfs},
+			Job:      &datasetJob{run: cfg.Runner, zfs: cfg.Paths.Zfs, datasets: datasets},
 			Interval: cfg.DatasetInterval,
 			Timeout:  cfg.Timeout,
 		})
@@ -87,7 +110,7 @@ func Jobs(cfg Config) ([]ScheduledJob, error) {
 		jobs = append(jobs, ScheduledJob{
 			Job: &smartJob{
 				run: cfg.Runner, smartctl: cfg.Paths.Smartctl, platform: cfg.Platform,
-				cmdTimeout: cfg.Timeout, logger: cfg.Logger,
+				cmdTimeout: cfg.Timeout, logger: cfg.Logger, attributeLimits: cfg.SMARTAttributeLimits,
 			},
 			Interval: cfg.SmartInterval,
 			Timeout:  cfg.SmartInterval,

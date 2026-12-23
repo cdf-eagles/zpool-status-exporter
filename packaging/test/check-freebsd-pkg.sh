@@ -31,7 +31,7 @@ cleanup() {
     status=$?
     trap - EXIT
     service zpool_status_exporter onestop > /dev/null 2>&1 || true
-    for variable in smart listen_address web_config; do
+    for variable in smart listen_address web_config datasets_exclude args; do
         sysrc -x "zpool_status_exporter_${variable}" > /dev/null 2>&1 || true
     done
     rm -rf "$web_dir"
@@ -120,6 +120,28 @@ service zpool_status_exporter onerestart
 expect_user "$account" "restart after an upgrade with SMART off"
 stop_and_check
 
+# The dataset expression and the empty list, in both run modes: rc.subr(8)
+# starts an unprivileged service through two more shells.
+expression='no-such-pool/(a|b)[$].*\.x(/.*)?'
+sysrc zpool_status_exporter_datasets_exclude="$(printf '%s' "$expression" | sed 's/[\\$]/\\&/g')" \
+    zpool_status_exporter_args="--collector.kstat.groups= --no-collector.smart.attribute-limits" > /dev/null
+for smart in NO YES; do
+    configure "$smart"
+    service zpool_status_exporter onestart
+    case "$smart" in YES) user=root ;; *) user=$account ;; esac
+    expect_user "$user" "start with filters"
+    procstat -e "$(cat /var/run/zpool_status_exporter/exporter.pid)" |
+        grep -Fq "ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE=${expression}" ||
+        fail "the dataset expression did not reach the exporter unchanged as ${user}"
+    if fetch -q -T 5 -o - "http://${address}/metrics" | grep -q '^zfs_abd_'; then
+        fail "a kernel statistic group is exported with an empty group list"
+    fi
+    echo "ok: the filters reach the exporter as ${user}"
+    stop_and_check
+done
+sysrc -x zpool_status_exporter_datasets_exclude zpool_status_exporter_args > /dev/null
+configure NO
+
 install -d -o root -g "$account" -m 0750 "$web_dir"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
     -subj /CN=localhost -keyout "${web_dir}/key.pem" -out "${web_dir}/cert.pem" 2> /dev/null
@@ -152,4 +174,4 @@ echo "ok: a missing web configuration file stops the start"
 pkg delete -y zpool-status-exporter
 [ ! -e "$exporter" ] || fail "${exporter} is still installed after pkg delete"
 pw usershow "$account" > /dev/null 2>&1 || fail "pkg delete removed the user ${account}"
-echo "check-freebsd-pkg: install, account, both run modes, restarts between them, an upgrade, a web configuration file, and removal passed"
+echo "check-freebsd-pkg: install, account, both run modes, restarts between them, an upgrade, filters, a web configuration file, and removal passed"

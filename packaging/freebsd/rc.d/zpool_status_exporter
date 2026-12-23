@@ -12,6 +12,10 @@
 # zpool_status_exporter_listen_address (str):   Address and port to listen on. Default: ":10058"
 # zpool_status_exporter_web_config (path):      Web configuration file, for TLS and basic authentication.
 #                                               Default: "" (plain HTTP without authentication)
+# zpool_status_exporter_datasets_include (str): Regular expression; only matching datasets are exported.
+#                                               Default: "" (every dataset)
+# zpool_status_exporter_datasets_exclude (str): Regular expression; matching datasets are not exported.
+#                                               Default: "" (none)
 # zpool_status_exporter_args (str):             Additional command-line arguments. Default: ""
 # zpool_status_exporter_smart (bool):           Set to NO to turn the SMART collector off. Default: YES
 # zpool_status_exporter_user (str):             User to run as. Default: root, or
@@ -28,6 +32,8 @@ load_rc_config "${name}"
 : "${zpool_status_exporter_enable:=NO}"
 : "${zpool_status_exporter_listen_address:=:10058}"
 : "${zpool_status_exporter_web_config:=}"
+: "${zpool_status_exporter_datasets_include:=}"
+: "${zpool_status_exporter_datasets_exclude:=}"
 : "${zpool_status_exporter_args:=}"
 : "${zpool_status_exporter_smart:=YES}"
 if checkyesno zpool_status_exporter_smart; then
@@ -43,6 +49,13 @@ if [ -n "${zpool_status_exporter_web_config}" ]; then
     required_files="${zpool_status_exporter_web_config}"
     zpool_status_exporter_web_arg="--web.config.file=${zpool_status_exporter_web_config}"
 fi
+
+# rc.subr(8) passes the arguments through one shell, or through three when the
+# service does not run as root, and each would interpret the special
+# characters of an expression. The environment reaches the exporter unchanged.
+ZPOOL_STATUS_EXPORTER_DATASETS_INCLUDE="${zpool_status_exporter_datasets_include}"
+ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE="${zpool_status_exporter_datasets_exclude}"
+export ZPOOL_STATUS_EXPORTER_DATASETS_INCLUDE ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE
 
 PATH="${PATH}:/sbin:/usr/sbin:/usr/local/sbin:/usr/local/bin"
 export PATH

@@ -2,4 +2,7 @@
 # For Transport Layer Security (TLS) and basic authentication, add a web
 # configuration file that the exporter's user can read:
 #   --web.config.file=/etc/zpool-status-exporter/web-config.yml
+# To leave out datasets, set a regular expression for their whole names here
+# and not in the arguments:
+#   ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE='tank/build(/.*)?'
 ZPOOL_STATUS_EXPORTER_ARGS="--web.listen-address=:10058"
