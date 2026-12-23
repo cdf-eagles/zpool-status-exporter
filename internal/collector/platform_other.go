@@ -9,3 +9,6 @@ import "github.com/cdf-eagles/zpool-status-exporter/internal/runner"
 func DefaultPlatform(run runner.Runner, paths Paths) Platform {
 	return &FreeBSDPlatform{Run: run, Paths: paths}
 }
+
+// DefaultPaths returns the absolute program paths of FreeBSD on unsupported systems.
+func DefaultPaths() Paths { return freebsdPaths() }

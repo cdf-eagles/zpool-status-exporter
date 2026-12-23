@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -32,7 +33,7 @@ func TestDefaults(t *testing.T) {
 	if got := (*o.web.WebListenAddresses)[0]; got != ":10058" {
 		t.Fatalf("listen address = %s", got)
 	}
-	if o.telemetryPath != "/metrics" || c.Paths.Zpool != "zpool" || c.Paths.Kstat != "/proc/spl/kstat/zfs" {
+	if o.telemetryPath != "/metrics" || c.Paths != collector.DefaultPaths() {
 		t.Fatalf("paths: %+v %s", c.Paths, o.telemetryPath)
 	}
 }
@@ -52,6 +53,26 @@ func TestFlags(t *testing.T) {
 	if (*o.web.WebListenAddresses)[0] != ":9999" || o.collect.Interval != 5*time.Second ||
 		o.collect.Paths.Zpool != "/sbin/zpool" || o.telemetryPath != "/m" {
 		t.Fatalf("flags not applied: %+v", o)
+	}
+}
+
+func TestWarnRelativePaths(t *testing.T) {
+	var out bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&out, nil))
+	p := collector.DefaultPaths()
+	warnRelativePaths(logger, p)
+	if out.Len() != 0 {
+		t.Fatalf("default paths must not warn: %s", out.String())
+	}
+	p.Zpool, p.Smartctl = "zpool", "bin/smartctl"
+	warnRelativePaths(logger, p)
+	for _, w := range []string{"flag=--path.zpool path=zpool", "flag=--path.smartctl path=bin/smartctl"} {
+		if !strings.Contains(out.String(), w) {
+			t.Fatalf("no warning %q in: %s", w, out.String())
+		}
+	}
+	if n := strings.Count(out.String(), "level=WARN"); n != 2 {
+		t.Fatalf("warnings = %d, want 2: %s", n, out.String())
 	}
 }
 

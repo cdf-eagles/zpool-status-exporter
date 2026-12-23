@@ -8,3 +8,7 @@ import "github.com/cdf-eagles/zpool-status-exporter/internal/runner"
 func DefaultPlatform(run runner.Runner, paths Paths) Platform {
 	return &LinuxPlatform{Run: run, Paths: paths}
 }
+
+// DefaultPaths returns the absolute program paths for the operating system the binary was
+// built for.
+func DefaultPaths() Paths { return linuxPaths() }

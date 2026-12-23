@@ -21,7 +21,7 @@ func linuxFake(t *testing.T) *runner.Fake {
 }
 
 func linuxPoolJob(run runner.Runner) *poolJob {
-	return &poolJob{run: run, zpool: "zpool", platform: &LinuxPlatform{Run: run, Paths: DefaultPaths()}, logger: discard()}
+	return &poolJob{run: run, zpool: "zpool", platform: &LinuxPlatform{Run: run, Paths: testPaths()}, logger: discard()}
 }
 
 func TestPoolCollectorLinux(t *testing.T) {
@@ -63,7 +63,7 @@ func TestDatasetCollectorLinux(t *testing.T) {
 }
 
 func TestLinuxDevicesCaptured(t *testing.T) {
-	p := &LinuxPlatform{Run: linuxFake(t), Paths: DefaultPaths()}
+	p := &LinuxPlatform{Run: linuxFake(t), Paths: testPaths()}
 	m, err := p.Devices(t.Context())
 	if err != nil {
 		t.Fatal(err)
