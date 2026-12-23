@@ -297,9 +297,9 @@ pre-commit run --all-files
 CI takes its tool versions from files Dependabot
 updates: the Python tools from `ci/requirements.txt`, actionlint and the
 golangci-lint version from `.pre-commit-config.yaml`, and govulncheck,
-go-licenses, and nfpm from `ci/tools/go.mod`, a separate module that stays out
-of the exporter's build. CI scans each of those three with govulncheck and
-checks the licenses of the modules it links.
+go-licenses, nfpm, and cyclonedx-gomod from `ci/tools/go.mod`, a separate
+module that stays out of the exporter's build. CI scans each of those four with
+govulncheck and checks the licenses of the modules it links.
 gitleaks is pinned with its checksum in `.github/workflows/ci.yaml`, and the
 weekly run's Tool drift job opens an issue when it falls behind its latest
 release. The secret scan covers the history of the checked-out commit: on a
@@ -381,15 +381,16 @@ Work is squash merged into `main` through pull requests from `fix/`,
    with the GitHub CLI, `gh`).
 2. A signed release candidate tag `vX.Y.Z-rc.N` on a `main` commit builds the
    binary archives and the FreeBSD and RPM packages, each with its license
-   texts, and publishes a pre-release.
+   texts, writes a software bill of materials (SBOM) for each binary, and
+   publishes a pre-release.
    The RPM package is signed with the package repository's OpenPGP key (the
    `PACKAGES_SIGNING_KEY` secret, which must match
    `packaging/packages-signing.asc`), and the workflow checks its signature,
    installs it, and removes it on AlmaLinux 9 and 10 before publishing.
 3. After the release candidate is proven, the same commit is tagged
    `vX.Y.Z`. The release workflow publishes the release candidate's own
-   files, checked against their checksums, with build provenance
-   attestations.
+   files, checked against their checksums and their attestations of build
+   provenance and SBOM.
 4. The final release then opens a pull request on
    [packages](https://github.com/cdf-eagles/packages) that adds the RPM
    package, its SHA-256 checksum, and the release candidate tag to
@@ -401,6 +402,19 @@ Work is squash merged into `main` through pull requests from `fix/`,
 
 `build/`, `dependabot/`, and `ignore/` pull requests do not bump the version
 and ship with the next release.
+
+From v1.4.0, each release holds an SBOM in CycloneDX JSON format for the FreeBSD
+and the Linux binary, `zpool-status-exporter-<version>-<os>-amd64.cdx.json`: the
+Go standard library and every linked module, with versions. It is attested for
+the archive and the package that carry the binary. To verify a downloaded file
+and its SBOM with the GitHub CLI:
+
+```sh
+gh attestation verify zpool-status-exporter-1.4.0.pkg \
+  --repo cdf-eagles/zpool-status-exporter --predicate-type https://cyclonedx.org/bom
+```
+
+Without `--predicate-type`, the command verifies the build provenance.
 
 See `CHANGELOG.md` for changes.
 

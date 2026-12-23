@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - Each release holds a software bill of materials (SBOM) in CycloneDX JSON format for the FreeBSD and the Linux binary, `zpool-status-exporter-<version>-<os>-amd64.cdx.json`, attested for the archive and the package that carry the binary. The release fails when an SBOM leaves out a linked module or names another platform, and promotion verifies the attestations. cyclonedx-gomod 1.12.0, pinned in `ci/tools/go.mod`, writes them, and continuous integration (CI) scans it and checks its licenses like the other tools there. Found internally from backlog item 836.
   - The README describes how to restrict the listener, with `examples/web-config.yml` as a start for Transport Layer Security (TLS) and basic authentication, and the FreeBSD rc script takes the file in `zpool_status_exporter_web_config`. The default listen address does not change. Found internally from backlog item 835.
   - The exporter runs `zpool`, `zfs`, `smartctl`, and its other programs from fixed absolute paths for FreeBSD and for Linux instead of searching `PATH`, and logs a warning for a `--path.*` flag that is not absolute. A host that keeps a program elsewhere must now set its flag. Found internally from backlog item 832.
   - The Linux collectors are tested against output captured from OpenZFS 2.4.1 on Ubuntu 26.04 in place of data written by hand; only the `lsblk` data for SATA disks is still synthesized. Found internally from backlog item 821.
