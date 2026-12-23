@@ -7,7 +7,7 @@ repository and are not repeated here.
 ## Scope and design
 
 - Prometheus exporter for ZFS. FreeBSD (amd64) is the primary target; Linux
-  (amd64) is best effort until it is tested on a live host.
+  (amd64 and arm64) is best effort until it is tested on a live host.
 - Data comes from command output (`zpool`, `zfs`, `smartctl`, `geom`,
   `glabel`, `lsblk`, `sysctl`) and the Linux kstat files. Prefer JSON output
   (`-j --json-int`) where OpenZFS offers it; `zpool iostat` has none in
@@ -40,9 +40,10 @@ repository and are not repeated here.
   and source beside it, as `smartctl_exporter/` does.
 - A new test must fail against the code before the fix.
 - `scripts/smoke-test.sh` runs the built exporter against a file-backed pool,
-  as root; CI runs it in FreeBSD 15.1 and 15.2 virtual machines and on a Linux
-  runner. The main ruleset requires these jobs by name, so a FreeBSD release
-  change edits the matrix in `ci.yaml`, never the job names.
+  as root; CI runs it in FreeBSD 15.1 and 15.2 virtual machines and on Linux
+  runners for amd64 and arm64. The main ruleset requires these jobs, all but
+  the arm64 one, by name, so a FreeBSD release change edits the matrix in
+  `ci.yaml`, never the job names.
   A metric family the smoke test should hold is added to its checks.
 - A change made for speed or memory is measured with the benchmarks in
   `internal/collector/bench_test.go`: `-benchmem -count 10` before and after,
@@ -78,7 +79,7 @@ repository and are not repeated here.
   `packaging/linux` (systemd unit, sysconfig, scriptlets), and
   `packaging/nfpm.yaml` (RPM, signed with the package repository's OpenPGP
   key, and an unsigned `.deb`; `packaging/test/` checks them on AlmaLinux 9 and
-  10, Debian 13, and Ubuntu 26.04). Keep the manual
+  10, Debian 13, and Ubuntu 26.04, on amd64 and arm64). Keep the manual
   page in `docs/` in step with the flags. The Linux smoke job runs both
   systemd units, but on Ubuntu's systemd only.
 

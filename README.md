@@ -9,8 +9,8 @@ errors, scrubs, resilvers, trims, input/output (I/O) rates and latencies,
 Adaptive Replacement Cache (ARC) and other kernel statistics, datasets, and disk
 Self-Monitoring, Analysis and Reporting Technology (SMART) data.
 
-FreeBSD is the primary platform. Linux support is best effort: every collector
-but SMART is tested there.
+FreeBSD on amd64 is the primary platform. Linux support, on amd64 and arm64, is
+best effort: every collector but SMART is tested there.
 
 ![The example Grafana dashboard: pool health, capacity, fragmentation, scrub age, and pool I/O](docs/images/grafana-dashboard.png)
 
@@ -52,10 +52,10 @@ sudo service zpool_status_exporter start
 
 The RSA key `py-findbig.rsa.pub` signs the whole FreeBSD catalogue.
 
-### Linux with dnf (x86_64)
+### Linux with dnf (x86_64 and aarch64)
 
 Red Hat Enterprise Linux (RHEL) 9 and 10, rebuilds such as Rocky Linux and
-AlmaLinux, and Fedora:
+AlmaLinux, and Fedora. For aarch64, from version 1.5.0 of the exporter:
 
 ```sh
 sudo curl -fsSLo /etc/yum.repos.d/packages.repo https://cdf-eagles.github.io/packages/packages.repo
@@ -66,7 +66,7 @@ sudo systemctl enable --now zpool-status-exporter
 Before accepting the signing key, compare its fingerprint with the
 [published one](https://github.com/cdf-eagles/packages#keys).
 
-### Linux with apt (amd64)
+### Linux with apt (amd64 and arm64)
 
 Debian 13 and Ubuntu 26.04, from version 1.5.0 of the exporter:
 
@@ -88,6 +88,10 @@ Install the same package from a
 [GitHub release](https://github.com/cdf-eagles/zpool-status-exporter/releases)
 with `pkg add`, `dnf install`, or `apt install ./<file>`, then start the service
 as above. It gets no upgrades.
+
+For FreeBSD on arm64 a release has only an archive,
+`zpool-status-exporter-<version>-freebsd-arm64.tar.gz`, from version 1.5.0. It is
+not tested, and it installs no service.
 
 ## Use
 
