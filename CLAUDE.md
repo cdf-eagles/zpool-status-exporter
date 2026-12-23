@@ -20,8 +20,8 @@ repository and are not repeated here.
 - Metric names use the `zfs_` namespace and the Prometheus naming rules (base
   units, `_total` only on counters, ratios from 0 to 1). Register every fixed
   metric through `gauge`/`counter` in the collector package, and regenerate
-  the README table with
-  `UPDATE_README=1 go test ./internal/collector -run TestReadmeMetricTable`.
+  the table in `docs/metrics.md` with
+  `UPDATE_DOCS=1 go test ./internal/collector -run TestMetricTable`.
 - Libraries: `prometheus/client_golang`, `prometheus/common`,
   `prometheus/exporter-toolkit`, `alecthomas/kingpin/v2`, and
   `golang.org/x/sys/unix` (FreeBSD's sysctl). Keep `go.mod` on
