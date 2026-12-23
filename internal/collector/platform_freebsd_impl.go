@@ -82,26 +82,26 @@ func parseGeomDiskList(data []byte) map[string]Disk {
 		if value == "(null)" {
 			value = ""
 		}
-		switch key {
-		case "Geom name":
+		if key == "Geom name" {
 			flush()
 			cur = &Disk{Name: value}
-		case "descr":
-			if cur != nil {
-				cur.Model = value
-			}
-		case "ident":
-			if cur != nil {
-				cur.Serial = value
-			}
-		case "lunid":
-			if cur != nil {
-				cur.WWN = strings.ToLower(value)
-			}
+		} else if cur != nil {
+			cur.setGeomField(key, value)
 		}
 	}
 	flush()
 	return disks
+}
+
+func (d *Disk) setGeomField(key, value string) {
+	switch key {
+	case "descr":
+		d.Model = value
+	case "ident":
+		d.Serial = value
+	case "lunid":
+		d.WWN = strings.ToLower(value)
+	}
 }
 
 // ARC implements Platform.
@@ -208,64 +208,89 @@ func sysctlObjset(line string) (pool, objset, stat, value string, ok bool) {
 	return pool, objset, stat, value, true
 }
 
+type objsetKey struct{ pool, objset string }
+
+// sysctlKstats gathers the statistics of sysctl(8) lines. It keeps the order
+// in which pools and datasets first appear.
+type sysctlKstats struct {
+	misc     map[string]map[string]float64
+	pools    map[string]*PoolKstats
+	poolKeys []string
+	objsets  map[objsetKey]*DatasetKstats
+	objKeys  []objsetKey
+}
+
 func parseSysctlKstats(data []byte) KstatSnapshot {
-	snap := KstatSnapshot{Misc: map[string]map[string]float64{}}
-	type objKey struct{ pool, objset string }
-	pools := map[string]*PoolKstats{}
-	var poolOrder []string
-	objsets := map[objKey]*DatasetKstats{}
-	var objOrder []objKey
-	pool := func(name string) *PoolKstats {
-		if p, ok := pools[name]; ok {
-			return p
+	k := sysctlKstats{
+		misc:    map[string]map[string]float64{},
+		pools:   map[string]*PoolKstats{},
+		objsets: map[objsetKey]*DatasetKstats{},
+	}
+	for line := range lines(data) {
+		k.add(line)
+	}
+	return k.snapshot()
+}
+
+func (k *sysctlKstats) add(line string) {
+	if group, stat, value, ok := sysctlMisc(line); ok {
+		k.addMisc(group, stat, value)
+	} else if pool, stat, value, ok := sysctlIOStats(line); ok {
+		if v, err := strconv.ParseFloat(value, 64); err == nil {
+			k.pool(pool).IOStats[stat] = v
 		}
-		name = strings.Clone(name)
-		p := &PoolKstats{Pool: name, IOStats: map[string]float64{}}
-		pools[name] = p
-		poolOrder = append(poolOrder, name)
+	} else if pool, objset, stat, value, ok := sysctlObjset(line); ok {
+		k.addObjset(objsetKey{pool, objset}, stat, value)
+	}
+}
+
+func (k *sysctlKstats) addMisc(group, stat, value string) {
+	v, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return
+	}
+	if k.misc[group] == nil {
+		k.misc[group] = map[string]float64{}
+	}
+	k.misc[group][stat] = v
+}
+
+func (k *sysctlKstats) addObjset(key objsetKey, stat, value string) {
+	ds, ok := k.objsets[key]
+	if !ok {
+		ds = &DatasetKstats{Stats: map[string]float64{}}
+		key.pool = k.pool(key.pool).Pool
+		k.objsets[key] = ds
+		k.objKeys = append(k.objKeys, key)
+	}
+	if stat == "dataset_name" {
+		ds.Name = strings.Clone(value)
+	} else if v, err := strconv.ParseFloat(value, 64); err == nil {
+		ds.Stats[stat] = v
+	}
+}
+
+func (k *sysctlKstats) pool(name string) *PoolKstats {
+	if p, ok := k.pools[name]; ok {
 		return p
 	}
+	name = strings.Clone(name)
+	p := &PoolKstats{Pool: name, IOStats: map[string]float64{}}
+	k.pools[name] = p
+	k.poolKeys = append(k.poolKeys, name)
+	return p
+}
 
-	for line := range lines(data) {
-		if group, stat, value, ok := sysctlMisc(line); ok {
-			if v, err := strconv.ParseFloat(value, 64); err == nil {
-				if snap.Misc[group] == nil {
-					snap.Misc[group] = map[string]float64{}
-				}
-				snap.Misc[group][stat] = v
-			}
-			continue
-		}
-		if name, stat, value, ok := sysctlIOStats(line); ok {
-			if v, err := strconv.ParseFloat(value, 64); err == nil {
-				pool(name).IOStats[stat] = v
-			}
-			continue
-		}
-		if name, objset, stat, value, ok := sysctlObjset(line); ok {
-			k := objKey{name, objset}
-			ds, ok := objsets[k]
-			if !ok {
-				ds = &DatasetKstats{Stats: map[string]float64{}}
-				p := pool(name)
-				k.pool = p.Pool
-				objsets[k] = ds
-				objOrder = append(objOrder, k)
-			}
-			if stat == "dataset_name" {
-				ds.Name = strings.Clone(value)
-			} else if v, err := strconv.ParseFloat(value, 64); err == nil {
-				ds.Stats[stat] = v
-			}
+func (k *sysctlKstats) snapshot() KstatSnapshot {
+	for _, key := range k.objKeys {
+		if ds := k.objsets[key]; ds.Name != "" {
+			p := k.pools[key.pool]
+			p.Datasets = append(p.Datasets, *ds)
 		}
 	}
-	for _, k := range objOrder {
-		if ds := objsets[k]; ds.Name != "" {
-			pools[k.pool].Datasets = append(pools[k.pool].Datasets, *ds)
-		}
-	}
-	for _, name := range poolOrder {
-		snap.Pools = append(snap.Pools, *pools[name])
+	snap := KstatSnapshot{Misc: k.misc}
+	for _, name := range k.poolKeys {
+		snap.Pools = append(snap.Pools, *k.pools[name])
 	}
 	return snap
 }

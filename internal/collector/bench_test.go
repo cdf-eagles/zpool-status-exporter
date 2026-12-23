@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -101,58 +102,45 @@ func BenchmarkParse(b *testing.B) {
 	geom := []byte(fixture(b, "freebsd/geom-disk-list.txt"))
 	procKstat := []byte(fixture(b, "linux/kstat/arcstats"))
 
-	b.Run("status", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if _, err := parseStatus(status); err != nil {
-				b.Fatal(err)
-			}
-		}
-	})
-	b.Run("list", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			ls, err := parseList(list)
-			if err != nil {
-				b.Fatal(err)
-			}
-			for _, p := range ls.Pools {
-				if err := listVdevFrag(p.Vdevs, map[string]flexNum{}); err != nil {
+	parsers := []struct {
+		name  string
+		parse func() error
+	}{
+		{"status", func() error { _, err := parseStatus(status); return err }},
+		{"list", func() error { return parseListAndVdevs(list) }},
+		{"sysctl", func() error { return notEmpty(len(parseSysctlKstats(kstat).Misc)) }},
+		{"zfsget", func() error { return notEmpty(len(parseZfsGet(zfsGet))) }},
+		{"geom", func() error { return notEmpty(len(parseGeomDiskList(geom))) }},
+		{"prockstat", func() error { _, _, err := parseProcKstat(procKstat); return err }},
+	}
+	for _, p := range parsers {
+		b.Run(p.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := p.parse(); err != nil {
 					b.Fatal(err)
 				}
 			}
+		})
+	}
+}
+
+func parseListAndVdevs(data []byte) error {
+	ls, err := parseList(data)
+	if err != nil {
+		return err
+	}
+	for _, p := range ls.Pools {
+		if err := listVdevFrag(p.Vdevs, map[string]flexNum{}); err != nil {
+			return err
 		}
-	})
-	b.Run("sysctl", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if snap := parseSysctlKstats(kstat); len(snap.Misc) == 0 {
-				b.Fatal("no kstats")
-			}
-		}
-	})
-	b.Run("zfsget", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if len(parseZfsGet(zfsGet)) == 0 {
-				b.Fatal("no datasets")
-			}
-		}
-	})
-	b.Run("geom", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if len(parseGeomDiskList(geom)) == 0 {
-				b.Fatal("no disks")
-			}
-		}
-	})
-	b.Run("prockstat", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if _, _, err := parseProcKstat(procKstat); err != nil {
-				b.Fatal(err)
-			}
-		}
-	})
+	}
+	return nil
+}
+
+func notEmpty(n int) error {
+	if n == 0 {
+		return errors.New("the parser returned nothing")
+	}
+	return nil
 }

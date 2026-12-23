@@ -34,12 +34,12 @@ func TestIostatCollectorFreeBSD(t *testing.T) {
 	absent(t, got, `zfs_pool_latency_seconds{op="any",pool="datapool"`)
 	absent(t, got, `zfs_pool_latency_seconds{op="read",pool="rpool"`)
 
-	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", "datapool", "mirror-0", "mirror", "normal", "", ""), 10)
-	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", "rpool", "mirror-0", "mirror", "normal", "", ""), 0)
-	want(t, got, vdevKey("zfs_vdev_read_bytes_per_second", "datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"), 60752)
-	want(t, got, vdevKey("zfs_vdev_latency_seconds", "datapool", "gpt/chassis10", "disk", "log", "da10p1", "da10", `op="write"`, `queue="disk"`), 0.001574353)
+	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", vdevID{"datapool", "mirror-0", "mirror", "normal", "", ""}), 10)
+	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", vdevID{"rpool", "mirror-0", "mirror", "normal", "", ""}), 0)
+	want(t, got, vdevKey("zfs_vdev_read_bytes_per_second", vdevID{"datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"}), 60752)
+	want(t, got, vdevKey("zfs_vdev_latency_seconds", vdevID{"datapool", "gpt/chassis10", "disk", "log", "da10p1", "da10"}, `op="write"`, `queue="disk"`), 0.001574353)
 	absent(t, got, `zfs_vdev_latency_seconds{class="log",device="da10p1",disk="da10",op="read"`)
-	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", "nvme-podman03", "gpt/nvme-podman03", "disk", "normal", "nda0p2", "nda0"), 0)
+	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", vdevID{"nvme-podman03", "gpt/nvme-podman03", "disk", "normal", "nda0p2", "nda0"}), 0)
 
 	if n := count(got, "zfs_pool_read_operations_per_second{"); n != 6 {
 		t.Fatalf("pool rows = %d, want 6", n)
@@ -119,8 +119,8 @@ func TestIostatRefreshesStaleTopology(t *testing.T) {
 	if refreshes != 1 {
 		t.Fatalf("refreshes = %d, want 1", refreshes)
 	}
-	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", "backup", "mirror-0", "mirror", "normal", "", ""), 9)
-	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", "tank", "mirror-0", "mirror", "normal", "", ""), 7)
+	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", vdevID{"backup", "mirror-0", "mirror", "normal", "", ""}), 9)
+	want(t, got, vdevKey("zfs_vdev_read_operations_per_second", vdevID{"tank", "mirror-0", "mirror", "normal", "", ""}), 7)
 
 	cache.refresh = func(context.Context) (topology, error) { return stale, nil }
 	cache.set(stale)

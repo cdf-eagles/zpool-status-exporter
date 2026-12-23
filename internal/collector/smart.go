@@ -316,35 +316,34 @@ func (j *smartJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	return b.metrics, b.err()
 }
 
-func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, devices DeviceMap) {
-	device := t.label()
+// read runs smartctl for a device; ok is false when it printed no JSON.
+func (j *smartJob) read(ctx context.Context, t smartTarget) (s smartJSON, code int, ok bool) {
 	args := []string{"-j", "-x", "-n", "standby"}
 	if t.typ != "" {
 		args = append(args, "-d", t.typ)
 	}
 	args = append(args, t.path)
 	res, runErr := j.runCmd(ctx, args...)
-	code := res.ExitCode
+	code = res.ExitCode
 	if runErr != nil && runner.ExitCode(runErr) < 0 {
 		j.logger.Warn("smartctl failed", "device", t.path, "err", runErr)
-		b.add(smartUp, 0, device)
-		return
+		return s, code, false
 	}
-	var s smartJSON
 	if err := json.Unmarshal(res.Stdout, &s); err != nil {
 		j.logger.Warn("smartctl output is not JSON", "device", t.path, "exit_code", code, "err", err)
+		return s, code, false
+	}
+	return s, code, true
+}
+
+func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, devices DeviceMap) {
+	device := t.label()
+	s, code, ok := j.read(ctx, t)
+	if !ok {
 		b.add(smartUp, 0, device)
 		return
 	}
-	model, firmware := cmp.Or(s.ModelName, s.smartSCSI.ModelName), cmp.Or(s.FirmwareVersion, s.Revision)
-	if s.SerialNumber != "" || model != "" {
-		disk := path.Base(t.path)
-		if _, ok := devices.Disks[disk]; !ok {
-			d, _ := devices.DiskBySerial(s.SerialNumber)
-			disk = d.Name
-		}
-		b.add(smartInfo, 1, device, disk, model, s.SerialNumber, s.wwn(), firmware, s.Device.Protocol)
-	}
+	emitIdentity(b, t, &s, devices)
 	if s.asleep() {
 		b.add(smartStandby, 1, device)
 		b.add(smartUp, 0, device)
@@ -360,6 +359,27 @@ func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, d
 	for bit := 2; bit <= 7; bit++ {
 		b.addBool(smartExitBit, code&(1<<bit) != 0, device, strconv.Itoa(bit), smartExitMeanings[bit])
 	}
+	emitHealth(b, device, &s)
+	addSelfTests(b, device, &s)
+	addSCSI(b, device, &s.smartSCSI)
+	j.emitATAAttributes(b, device, &s)
+	emitNVMeLog(b, device, &s)
+}
+
+func emitIdentity(b *batch, t smartTarget, s *smartJSON, devices DeviceMap) {
+	model, firmware := cmp.Or(s.ModelName, s.smartSCSI.ModelName), cmp.Or(s.FirmwareVersion, s.Revision)
+	if s.SerialNumber == "" && model == "" {
+		return
+	}
+	disk := path.Base(t.path)
+	if _, ok := devices.Disks[disk]; !ok {
+		d, _ := devices.DiskBySerial(s.SerialNumber)
+		disk = d.Name
+	}
+	b.add(smartInfo, 1, t.label(), disk, model, s.SerialNumber, s.wwn(), firmware, s.Device.Protocol)
+}
+
+func emitHealth(b *batch, device string, s *smartJSON) {
 	if s.SmartStatus != nil {
 		b.addBool(smartHealthy, s.SmartStatus.Passed, device)
 	}
@@ -375,19 +395,24 @@ func (j *smartJob) collectDevice(ctx context.Context, b *batch, t smartTarget, d
 	if v, ok := s.errorLogEntries(); ok {
 		b.add(smartErrorLog, v, device)
 	}
-	addSelfTests(b, device, &s)
-	addSCSI(b, device, &s.smartSCSI)
-	if s.ATAAttributes != nil {
-		for _, a := range s.ATAAttributes.Table {
-			id := strconv.Itoa(a.ID)
-			b.add(smartAttrValue, a.Value, device, id, a.Name)
-			if j.attributeLimits {
-				b.add(smartAttrWorst, a.Worst, device, id, a.Name)
-				b.add(smartAttrThresh, a.Thresh, device, id, a.Name)
-			}
-			b.add(smartAttrRaw, a.Raw.Value, device, id, a.Name)
-		}
+}
+
+func (j *smartJob) emitATAAttributes(b *batch, device string, s *smartJSON) {
+	if s.ATAAttributes == nil {
+		return
 	}
+	for _, a := range s.ATAAttributes.Table {
+		id := strconv.Itoa(a.ID)
+		b.add(smartAttrValue, a.Value, device, id, a.Name)
+		if j.attributeLimits {
+			b.add(smartAttrWorst, a.Worst, device, id, a.Name)
+			b.add(smartAttrThresh, a.Thresh, device, id, a.Name)
+		}
+		b.add(smartAttrRaw, a.Raw.Value, device, id, a.Name)
+	}
+}
+
+func emitNVMeLog(b *batch, device string, s *smartJSON) {
 	for _, field := range sortedKeys(s.NVMeLog) {
 		var v float64
 		if nvmeSkipFields[field] || json.Unmarshal(s.NVMeLog[field], &v) != nil {

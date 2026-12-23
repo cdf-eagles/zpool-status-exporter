@@ -8,11 +8,14 @@ import (
 	"github.com/cdf-eagles/zpool-status-exporter/internal/runner"
 )
 
-func vdevKey(name, pool, vdev, typ, class, device, disk string, extra ...string) string {
+// vdevID holds the values of vdevLabels.
+type vdevID struct{ pool, vdev, typ, class, device, disk string }
+
+func vdevKey(name string, v vdevID, extra ...string) string {
 	labels := make([]string, 0, 6+len(extra))
 	labels = append(labels,
-		`class="`+class+`"`, `device="`+device+`"`, `disk="`+disk+`"`,
-		`pool="`+pool+`"`, `vdev="`+vdev+`"`, `vdev_type="`+typ+`"`)
+		`class="`+v.class+`"`, `device="`+v.device+`"`, `disk="`+v.disk+`"`,
+		`pool="`+v.pool+`"`, `vdev="`+v.vdev+`"`, `vdev_type="`+v.typ+`"`)
 	labels = append(labels, extra...)
 	sortStrings(labels)
 	return name + "{" + strings.Join(labels, ",") + "}"
@@ -49,18 +52,18 @@ func TestPoolCollectorFreeBSD(t *testing.T) {
 	want(t, got, `zfs_pool_scan_errors{pool="datapool"}`, 0)
 	want(t, got, `zfs_pool_scan_paused{pool="datapool"}`, 0)
 
-	want(t, got, vdevKey("zfs_vdev_read_errors", "datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"), 0)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"), 2000293986304)
-	want(t, got, vdevKey("zfs_vdev_state", "datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2", `state="ONLINE"`), 1)
-	want(t, got, vdevKey("zfs_vdev_slow_ios", "rpool", "ada1p3", "disk", "normal", "ada1p3", "ada1"), 0)
-	want(t, got, vdevKey("zfs_vdev_allocated_bytes", "datapool", "mirror-0", "mirror", "normal", "", ""), 705586925568)
-	want(t, got, vdevKey("zfs_vdev_fragmentation_ratio", "datapool", "mirror-0", "mirror", "normal", "", ""), 0.67)
-	want(t, got, vdevKey("zfs_vdev_allocated_bytes", "rpool", "mirror-0", "mirror", "normal", "", ""), 33930657792)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "datapool", "mirror-1", "mirror", "log", "", ""), 119185342464)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "datapool", "gpt/chassis10", "disk", "log", "da10p1", "da10"), 249953255424)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "datapool", "gpt/chassis07", "disk", "l2cache", "da7p1", "da7"), 249953255424)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "nvme-podman03", "gpt/nvme-podman03", "disk", "normal", "nda0p2", "nda0"), 536870912000)
-	want(t, got, vdevKey("zfs_vdev_size_bytes", "mediapool", "gpt/a0d06", "disk", "normal", "da26p1", "da26"), 8001559724032)
+	want(t, got, vdevKey("zfs_vdev_read_errors", vdevID{"datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"}), 0)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"}), 2000293986304)
+	want(t, got, vdevKey("zfs_vdev_state", vdevID{"datapool", "gpt/chassis02", "disk", "normal", "ada2p1", "ada2"}, `state="ONLINE"`), 1)
+	want(t, got, vdevKey("zfs_vdev_slow_ios", vdevID{"rpool", "ada1p3", "disk", "normal", "ada1p3", "ada1"}), 0)
+	want(t, got, vdevKey("zfs_vdev_allocated_bytes", vdevID{"datapool", "mirror-0", "mirror", "normal", "", ""}), 705586925568)
+	want(t, got, vdevKey("zfs_vdev_fragmentation_ratio", vdevID{"datapool", "mirror-0", "mirror", "normal", "", ""}), 0.67)
+	want(t, got, vdevKey("zfs_vdev_allocated_bytes", vdevID{"rpool", "mirror-0", "mirror", "normal", "", ""}), 33930657792)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"datapool", "mirror-1", "mirror", "log", "", ""}), 119185342464)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"datapool", "gpt/chassis10", "disk", "log", "da10p1", "da10"}), 249953255424)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"datapool", "gpt/chassis07", "disk", "l2cache", "da7p1", "da7"}), 249953255424)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"nvme-podman03", "gpt/nvme-podman03", "disk", "normal", "nda0p2", "nda0"}), 536870912000)
+	want(t, got, vdevKey("zfs_vdev_size_bytes", vdevID{"mediapool", "gpt/a0d06", "disk", "normal", "da26p1", "da26"}), 8001559724032)
 	absent(t, got, `zfs_vdev_read_errors{class="normal",device="",disk="",pool="datapool",vdev="datapool"`)
 
 	want(t, got, `zfs_disk_info{disk="da29",model="ATA HGST HUH728080AL",serial="SERIAL0018",wwn="5000000000000012"}`, 1)
@@ -124,7 +127,7 @@ func TestPoolCollectorWithoutDeviceInventory(t *testing.T) {
 	f := freebsdFake(t)
 	f.Set(cmdGeom, runner.Response{ExitCode: 1, Stderr: "geom: not found"})
 	got := collect(t, newPoolJob(f))
-	want(t, got, vdevKey("zfs_vdev_read_errors", "datapool", "gpt/chassis02", "disk", "normal", "chassis02", ""), 0)
+	want(t, got, vdevKey("zfs_vdev_read_errors", vdevID{"datapool", "gpt/chassis02", "disk", "normal", "chassis02", ""}), 0)
 	absent(t, got, "zfs_disk_info{")
 }
 
@@ -141,7 +144,7 @@ func TestPoolCollectorUnknownState(t *testing.T) {
 	want(t, got, `zfs_pool_scan_paused{pool="p"}`, 1)
 	absent(t, got, `zfs_pool_scan_end_time_seconds{`)
 	absent(t, got, `zfs_pool_expand_size_bytes{`)
-	want(t, got, vdevKey("zfs_vdev_state", "p", "sp", "disk", "normal", "da9", "da9", `state="INUSE"`), 1)
+	want(t, got, vdevKey("zfs_vdev_state", vdevID{"p", "sp", "disk", "normal", "da9", "da9"}, `state="INUSE"`), 1)
 }
 
 func TestSpareTopologyKeepsFirstClass(t *testing.T) {
