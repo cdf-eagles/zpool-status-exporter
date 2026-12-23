@@ -65,17 +65,19 @@ type statusOutput struct {
 }
 
 type statusPool struct {
-	Name       string                 `json:"name"`
-	State      string                 `json:"state"`
-	ErrorCount flexNum                `json:"error_count"`
-	Status     string                 `json:"status"`
-	ScanStats  *scanStats             `json:"scan_stats"`
-	Vdevs      map[string]*statusVdev `json:"vdevs"`
-	Logs       map[string]*statusVdev `json:"logs"`
-	L2Cache    map[string]*statusVdev `json:"l2cache"`
-	Spares     map[string]*statusVdev `json:"spares"`
-	Special    map[string]*statusVdev `json:"special"`
-	Dedup      map[string]*statusVdev `json:"dedup"`
+	Name        string                 `json:"name"`
+	State       string                 `json:"state"`
+	ErrorCount  flexNum                `json:"error_count"`
+	Status      string                 `json:"status"`
+	ScanStats   *scanStats             `json:"scan_stats"`
+	RaidzExpand *raidzExpandStats      `json:"raidz_expand_stats"`
+	Removal     *removalStats          `json:"removal_stats"`
+	Vdevs       map[string]*statusVdev `json:"vdevs"`
+	Logs        map[string]*statusVdev `json:"logs"`
+	L2Cache     map[string]*statusVdev `json:"l2cache"`
+	Spares      map[string]*statusVdev `json:"spares"`
+	Special     map[string]*statusVdev `json:"special"`
+	Dedup       map[string]*statusVdev `json:"dedup"`
 }
 
 type scanStats struct {
@@ -92,19 +94,20 @@ type scanStats struct {
 }
 
 type statusVdev struct {
-	Name           string                 `json:"name"`
-	VdevType       string                 `json:"vdev_type"`
-	Path           string                 `json:"path"`
-	Class          string                 `json:"class"`
-	State          string                 `json:"state"`
-	AllocSpace     flexNum                `json:"alloc_space"`
-	TotalSpace     flexNum                `json:"total_space"`
-	PhysSpace      flexNum                `json:"phys_space"`
-	ReadErrors     flexNum                `json:"read_errors"`
-	WriteErrors    flexNum                `json:"write_errors"`
-	ChecksumErrors flexNum                `json:"checksum_errors"`
-	SlowIOs        flexNum                `json:"slow_ios"`
-	Vdevs          map[string]*statusVdev `json:"vdevs"`
+	Name           string  `json:"name"`
+	VdevType       string  `json:"vdev_type"`
+	Path           string  `json:"path"`
+	Class          string  `json:"class"`
+	State          string  `json:"state"`
+	AllocSpace     flexNum `json:"alloc_space"`
+	TotalSpace     flexNum `json:"total_space"`
+	PhysSpace      flexNum `json:"phys_space"`
+	ReadErrors     flexNum `json:"read_errors"`
+	WriteErrors    flexNum `json:"write_errors"`
+	ChecksumErrors flexNum `json:"checksum_errors"`
+	SlowIOs        flexNum `json:"slow_ios"`
+	vdevTrim
+	Vdevs map[string]*statusVdev `json:"vdevs"`
 }
 
 type listOutput struct {
@@ -117,6 +120,11 @@ type listPool struct {
 	Vdevs      map[string]json.RawMessage `json:"vdevs"`
 }
 
+// listProps names the properties to print, because zpool list leaves out those
+// of block cloning by default.
+const listProps = "name,size,allocated,free,checkpoint,expandsize,fragmentation,capacity,dedupratio," +
+	"bcloneused,bclonesaved,bcloneratio"
+
 // listPoolProps holds the pool properties the exporter reads.
 type listPoolProps struct {
 	Size          listProperty `json:"size"`
@@ -127,6 +135,9 @@ type listPoolProps struct {
 	DedupRatio    listProperty `json:"dedupratio"`
 	ExpandSize    listProperty `json:"expandsize"`
 	Checkpoint    listProperty `json:"checkpoint"`
+	CloneUsed     listProperty `json:"bcloneused"`
+	CloneSaved    listProperty `json:"bclonesaved"`
+	CloneRatio    listProperty `json:"bcloneratio"`
 }
 
 type listProperty struct {
@@ -331,7 +342,7 @@ type poolJob struct {
 func (j *poolJob) Name() string { return "pool" }
 
 func (j *poolJob) status(ctx context.Context) (statusOutput, error) {
-	res, err := j.run.Run(ctx, j.zpool, "status", "-j", "--json-int", "-p")
+	res, err := j.run.Run(ctx, j.zpool, "status", "-j", "--json-int", "-p", "-t")
 	if err != nil {
 		return statusOutput{}, err
 	}
@@ -359,7 +370,7 @@ func (j *poolJob) Collect(ctx context.Context) ([]prometheus.Metric, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := j.run.Run(ctx, j.zpool, "list", "-j", "--json-int", "-v")
+	res, err := j.run.Run(ctx, j.zpool, "list", "-j", "--json-int", "-v", "-o", listProps)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +436,7 @@ func emitPool(b *batch, name string, p statusPool, lp listPool) {
 	if s := p.ScanStats; s != nil && s.Function != "" {
 		b.add(scanState, 1, name, s.Function, s.State)
 		b.addNum(scanStart, s.StartTime, name)
-		if s.State == "FINISHED" && s.EndTime.Value > 0 {
+		if s.State == stateFinished && s.EndTime.Value > 0 {
 			b.addNum(scanEnd, s.EndTime, name)
 		}
 		b.addNum(scanToExamine, s.ToExamine, name)
@@ -435,6 +446,7 @@ func emitPool(b *batch, name string, p statusPool, lp listPool) {
 		b.addNum(scanErrors, s.Errors, name)
 		b.addBool(scanPaused, s.ScrubPause.Valid && s.ScrubPause.Value != 0, name)
 	}
+	emitOperations(b, name, p, props)
 }
 
 func emitVdev(b *batch, pool string, v flatVdev, info vdevInfo, frag flexNum) {
@@ -455,4 +467,5 @@ func emitVdev(b *batch, pool string, v flatVdev, info vdevInfo, frag flexNum) {
 	}
 	b.addNum(vdevSize, size, labels...)
 	b.addNum(vdevFrag, frag.div(100), labels...)
+	emitTrim(b, v.vdevTrim, labels)
 }

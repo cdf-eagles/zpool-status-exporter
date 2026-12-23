@@ -2,7 +2,7 @@
 
 | Collector | Default interval | Source | Disable with |
 |---|---|---|---|
-| pool | 10s | `zpool status -j`, `zpool list -j`, `geom`/`glabel` or `lsblk` | `--no-collector.pool` |
+| pool | 10s | `zpool status -j -t`, `zpool list -j`, `geom`/`glabel` or `lsblk` | `--no-collector.pool` |
 | iostat | 10s | `zpool iostat -Hpvl -y 10 1` | `--no-collector.iostat` |
 | arc | 10s | `sysctl kstat.zfs.misc.arcstats` or `/proc/spl/kstat/zfs/arcstats` | `--no-collector.arc` |
 | kstat | 10s | `sysctl kstat.zfs` or `/proc/spl/kstat/zfs` | `--no-collector.kstat` |
@@ -24,6 +24,15 @@ waits for a command.
   pool collector fails, no alert on a pool or virtual device (vdev) series can
   fire, so use `ZfsPoolCollectorFailing` from
   [`examples/alerts.yml`](../examples/alerts.yml).
+
+## pool
+
+- The `zfs_vdev_trim_` series describe trims started with `zpool trim`, not
+  `autotrim`; only `zfs_vdev_trim_errors_total` counts both. A device that cannot
+  trim, such as most spinning disks, has none.
+- The `zfs_pool_raidz_expand_` and `zfs_pool_removal_` series describe the last
+  RAID-Z expansion and device removal. A pool that never had one has no such
+  series.
 
 ## iostat
 

@@ -82,6 +82,9 @@ Computer System Interface (SCSI), and Serial Attached SCSI (SAS).
 | `zfs_exporter_collector_runs_total` | counter | `collector` | Finished runs of a collector, failed ones included, since the exporter started. |
 | `zfs_exporter_collector_up` | gauge | `collector` | Whether the last run of a collector succeeded (1) or failed (0). |
 | `zfs_pool_allocated_bytes` | gauge | `pool` | Space allocated in the pool. |
+| `zfs_pool_block_clone_ratio` | gauge | `pool` | Space the cloned blocks would need without cloning, divided by the space they use. |
+| `zfs_pool_block_clone_saved_bytes` | gauge | `pool` | Space saved by block cloning. |
+| `zfs_pool_block_clone_used_bytes` | gauge | `pool` | Space used by cloned blocks. |
 | `zfs_pool_capacity_ratio` | gauge | `pool` | Fraction of the pool allocated (0 to 1). |
 | `zfs_pool_checkpoint_bytes` | gauge | `pool` | Space held by the pool checkpoint. |
 | `zfs_pool_data_errors` | gauge | `pool` | Number of known data errors in the pool. |
@@ -92,8 +95,20 @@ Computer System Interface (SCSI), and Serial Attached SCSI (SAS).
 | `zfs_pool_latency_histogram_seconds` | histogram | `pool`, `op`, `queue` | I/O wait since the pool was imported, by operation and queue; the sum is estimated from the middle of each bucket. Exported with --collector.iostat.histograms=pool or vdev. |
 | `zfs_pool_latency_seconds` | gauge | `pool`, `op`, `queue` | Average I/O wait over the last interval, by operation and queue. |
 | `zfs_pool_needs_attention` | gauge | `pool` | Whether zpool status prints a status message for the pool (1) or not (0). |
+| `zfs_pool_raidz_expand_end_time_seconds` | gauge | `pool` | Unix time the last RAID-Z expansion finished; absent unless it finished. |
+| `zfs_pool_raidz_expand_reflowed_bytes` | gauge | `pool` | Bytes copied by the current or last RAID-Z expansion. |
+| `zfs_pool_raidz_expand_start_time_seconds` | gauge | `pool` | Unix time the current or last RAID-Z expansion started. |
+| `zfs_pool_raidz_expand_state` | gauge | `pool`, `state` | State of the current or last RAID-Z expansion; always 1. |
+| `zfs_pool_raidz_expand_to_reflow_bytes` | gauge | `pool` | Bytes the running RAID-Z expansion has to copy; absent when it finished. |
+| `zfs_pool_raidz_expand_waiting_for_resilver` | gauge | `pool` | Whether the RAID-Z expansion is paused until a resilver ends or errors are cleared (1) or not (0). |
 | `zfs_pool_read_bytes_per_second` | gauge | `pool` | Bytes read per second over the last interval. |
 | `zfs_pool_read_operations_per_second` | gauge | `pool` | Read operations per second over the last interval. |
+| `zfs_pool_removal_copied_bytes` | gauge | `pool` | Bytes copied by the current or last device removal. |
+| `zfs_pool_removal_end_time_seconds` | gauge | `pool` | Unix time the last device removal finished; absent unless it finished. |
+| `zfs_pool_removal_mapping_memory_bytes` | gauge | `pool` | Memory that holds the mappings of removed devices. |
+| `zfs_pool_removal_start_time_seconds` | gauge | `pool` | Unix time the current or last device removal started. |
+| `zfs_pool_removal_state` | gauge | `pool`, `state` | State of the current or last device removal; always 1. |
+| `zfs_pool_removal_to_copy_bytes` | gauge | `pool` | Bytes the current or last device removal has to copy. |
 | `zfs_pool_scan_end_time_seconds` | gauge | `pool` | Unix time the last scan finished; absent unless the last scan finished. |
 | `zfs_pool_scan_errors` | gauge | `pool` | Errors found by the current or last scan. |
 | `zfs_pool_scan_examined_bytes` | gauge | `pool` | Bytes examined by the current or last scan. |
@@ -137,6 +152,11 @@ Computer System Interface (SCSI), and Serial Attached SCSI (SAS).
 | `zfs_vdev_size_bytes` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Size of the vdev (physical size for a leaf vdev). |
 | `zfs_vdev_slow_ios` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Slow I/O operations on a leaf vdev since the last zpool clear. |
 | `zfs_vdev_state` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk`, `state` | Virtual device (vdev) state; 1 for the current state, 0 for the others. |
+| `zfs_vdev_trim_end_time_seconds` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Unix time the last manual trim finished; absent unless it finished. |
+| `zfs_vdev_trim_errors_total` | counter | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Trim errors since the pool was imported, automatic trims included; absent before the first manual trim. |
+| `zfs_vdev_trim_state` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk`, `state` | State of the last manual trim of a leaf vdev; always 1. The trim series are absent for a device that cannot trim. |
+| `zfs_vdev_trim_to_trim_bytes` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Bytes the current or last manual trim has to trim; absent after a finished trim once the pool is imported again. |
+| `zfs_vdev_trim_trimmed_bytes` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Bytes trimmed by the current or last manual trim; can stay below the bytes to trim. Absent with them. |
 | `zfs_vdev_write_bytes_per_second` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Bytes written per second over the last interval. |
 | `zfs_vdev_write_errors` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Write errors on the vdev since the last zpool clear. |
 | `zfs_vdev_write_operations_per_second` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Write operations per second over the last interval. |

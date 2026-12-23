@@ -47,8 +47,8 @@ Each collector gathers data from the following sources.
 Collectors run in the background at their own interval, and a scrape returns the most recent result.
 .Bl -tag -width "datasets"
 .It Cm pool
-Pool and virtual device (vdev) state, capacity, errors, and scrub and resilver progress, from
-.Ql zpool status -j
+Pool and virtual device (vdev) state, capacity, and errors, block cloning, and the progress of scrubs, resilvers, trims, RAID-Z expansions, and device removals, from
+.Ql zpool status -j -t
 and
 .Ql zpool list -j .
 .It Cm iostat

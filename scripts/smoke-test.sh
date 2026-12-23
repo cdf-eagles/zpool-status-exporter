@@ -156,6 +156,7 @@ zfs unmount "${pool}/locked"
 zfs unload-key "${pool}/locked"
 zpool sync "$pool"
 zpool scrub -w "$pool"
+zpool trim -w "$pool"
 
 # PATH holds nothing, so the exporter must find its programs by absolute path.
 started=$(date +%s)
@@ -203,8 +204,9 @@ resident_kib=$(ps -o rss= -p "$process" | tr -d ' ')
 
 if [ -n "$outdir" ]; then
     capture zpool-version.txt zpool version
-    capture zpool-status.json zpool status -j --json-int -p "$pool"
-    capture zpool-list.json zpool list -j --json-int -v "$pool"
+    capture zpool-status.json zpool status -j --json-int -p -t "$pool"
+    capture zpool-list.json zpool list -j --json-int -v \
+        -o name,size,allocated,free,checkpoint,expandsize,fragmentation,capacity,dedupratio,bcloneused,bclonesaved,bcloneratio "$pool"
     capture zpool-iostat.txt zpool iostat -Hpvl "$pool"
     capture zpool-iostat-histogram-vdevs.txt zpool iostat -wHpv "$pool"
     capture zfs-get.txt zfs get -r -Hp -o name,property,value -t filesystem,volume all "$pool"
@@ -255,6 +257,13 @@ check zfs_vdev_state 1 "$pool_label" 'vdev="mirror-0"' 'vdev_type="mirror"' 'sta
 check zfs_vdev_state 1 "$pool_label" 'vdev_type="file"' 'state="ONLINE"'
 check zfs_vdev_size_bytes positive "$pool_label" 'vdev_type="file"'
 check zfs_vdev_read_errors 0 "$pool_label" 'vdev_type="file"'
+check zfs_vdev_trim_state 1 "$pool_label" 'vdev_type="file"' 'state="COMPLETE"'
+check zfs_vdev_trim_end_time_seconds positive "$pool_label" 'vdev_type="file"'
+check zfs_vdev_trim_trimmed_bytes positive "$pool_label" 'vdev_type="file"'
+check zfs_vdev_trim_errors_total 0 "$pool_label" 'vdev_type="file"'
+check zfs_pool_block_clone_used_bytes any "$pool_label"
+check zfs_pool_block_clone_saved_bytes any "$pool_label"
+check zfs_pool_block_clone_ratio positive "$pool_label"
 check zfs_pool_read_operations_per_second any "$pool_label"
 check zfs_pool_write_bytes_per_second any "$pool_label"
 check zfs_vdev_write_operations_per_second any "$pool_label" 'vdev="mirror-0"'
