@@ -160,49 +160,59 @@ The
 .Xr zpool 8
 command.
 The default is
-.Li zpool .
+.Pa /sbin/zpool
+on FreeBSD and
+.Pa /usr/sbin/zpool
+on Linux.
 .It Fl -path.zfs Ns = Ns Ar path
 The
 .Xr zfs 8
 command.
 The default is
-.Li zfs .
+.Pa /sbin/zfs
+on FreeBSD and
+.Pa /usr/sbin/zfs
+on Linux.
 .It Fl -path.smartctl Ns = Ns Ar path
 The
 .Xr smartctl 8
 command.
 The default is
-.Li smartctl .
+.Pa /usr/local/sbin/smartctl
+on FreeBSD and
+.Pa /usr/sbin/smartctl
+on Linux.
 .It Fl -path.sysctl Ns = Ns Ar path
 The
 .Xr sysctl 8
-command.
+command, used on FreeBSD only.
 The default is
-.Li sysctl .
+.Pa /sbin/sysctl .
 .It Fl -path.geom Ns = Ns Ar path
 The
 .Xr geom 8
-command.
+command, used on FreeBSD only.
 The default is
-.Li geom .
+.Pa /sbin/geom .
 .It Fl -path.glabel Ns = Ns Ar path
 The
 .Xr glabel 8
-command.
+command, used on FreeBSD only.
 The default is
-.Li glabel .
+.Pa /sbin/glabel .
 .It Fl -path.lsblk Ns = Ns Ar path
 The
 .Xr lsblk 8
-command.
+command, used on Linux only.
 The default is
-.Li lsblk .
+.Pa /usr/bin/lsblk .
 .It Fl -path.kstat Ns = Ns Ar path
 Directory that holds the Linux ZFS kernel statistics.
 The default is
 .Pa /proc/spl/kstat/zfs .
 .El
 .Pp
+The exporter logs a warning at start for a command whose path is not absolute.
 A command name without a slash is looked up in the
 .Ev PATH .
 .Ss Logging and information
@@ -223,7 +233,7 @@ Print version information and exit.
 .Sh ENVIRONMENT
 .Bl -tag -width ".Ev zpool_status_exporter_listen_address"
 .It Ev PATH
-Used to find the commands that the exporter runs.
+Used to find a command given by a name without a slash.
 The FreeBSD rc script adds
 .Pa /sbin ,
 .Pa /usr/sbin ,

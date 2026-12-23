@@ -38,7 +38,7 @@ func benchJobs(b *testing.B) []ScheduledJob {
 	b.Helper()
 	run := freebsdBenchRunner(b)
 	jobs, err := Jobs(Config{
-		Runner: run, Platform: freebsdPlatform(run), Paths: DefaultPaths(),
+		Runner: run, Platform: freebsdPlatform(run), Paths: testPaths(),
 		Interval: 10 * time.Second, DatasetInterval: time.Minute, SmartInterval: time.Minute, Timeout: time.Second,
 		Pool: true, IOStat: true, ARC: true, Kstat: true, Datasets: true, SMART: true,
 	})

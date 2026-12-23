@@ -12,7 +12,7 @@ import (
 func validConfig() Config {
 	run := runner.NewFake(nil)
 	return Config{
-		Runner: run, Platform: freebsdPlatform(run), Paths: DefaultPaths(),
+		Runner: run, Platform: freebsdPlatform(run), Paths: testPaths(),
 		Interval: 10 * time.Second, DatasetInterval: time.Minute, SmartInterval: 10 * time.Minute, Timeout: 30 * time.Second,
 		Pool: true, IOStat: true, ARC: true, Kstat: true, Datasets: true, SMART: true,
 	}

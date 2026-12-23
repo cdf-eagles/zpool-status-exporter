@@ -3,6 +3,9 @@ package collector
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/cdf-eagles/zpool-status-exporter/internal/runner"
@@ -16,7 +19,7 @@ func TestLinuxDevices(t *testing.T) {
 		"/dev/disk/by-id/ata-WDC_WD80EFZZ-68BTXN0_SERIALL001-part1": "/dev/sda1",
 		"/dev/disk/by-id/wwn-0x5000000000000102":                    "/dev/sdb",
 	}
-	p := &LinuxPlatform{Run: f, Paths: DefaultPaths(), EvalSymlinks: func(s string) (string, error) {
+	p := &LinuxPlatform{Run: f, Paths: testPaths(), EvalSymlinks: func(s string) (string, error) {
 		if r, ok := links[s]; ok {
 			return r, nil
 		}
@@ -52,7 +55,7 @@ func TestLinuxDevices(t *testing.T) {
 
 func TestLinuxDevicesErrors(t *testing.T) {
 	f := runner.NewFake(map[string]runner.Response{cmdLsblk: {ExitCode: 32}})
-	p := &LinuxPlatform{Run: f, Paths: DefaultPaths()}
+	p := &LinuxPlatform{Run: f, Paths: testPaths()}
 	if _, err := p.Devices(context.Background()); err == nil {
 		t.Fatal("lsblk failure must fail")
 	}
@@ -123,6 +126,32 @@ func TestParseGeomNull(t *testing.T) {
 	d := parseGeomDiskList([]byte("descr: orphan\nGeom name: cd0\n   ident: (null)\n   lunid: ABC\n"))
 	if d["cd0"].Serial != "" || d["cd0"].WWN != "abc" || len(d) != 1 {
 		t.Fatalf("geom = %+v", d)
+	}
+}
+
+func TestDefaultPathsAreAbsolute(t *testing.T) {
+	cases := map[string]struct {
+		paths  Paths
+		unused []string
+	}{
+		"freebsd": {freebsdPaths(), []string{"Lsblk"}},
+		"linux":   {linuxPaths(), []string{"Sysctl", "Geom", "Glabel"}},
+	}
+	for system, c := range cases {
+		v := reflect.ValueOf(c.paths)
+		for i := range v.NumField() {
+			name, value := v.Type().Field(i).Name, v.Field(i).String()
+			if slices.Contains(c.unused, name) {
+				if value != "" {
+					t.Errorf("%s: %s = %q, want none", system, name, value)
+				}
+			} else if !filepath.IsAbs(value) {
+				t.Errorf("%s: %s = %q is not absolute", system, name, value)
+			}
+		}
+	}
+	if d := DefaultPaths(); d != freebsdPaths() && d != linuxPaths() {
+		t.Errorf("DefaultPaths = %+v", d)
 	}
 }
 

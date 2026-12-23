@@ -19,6 +19,10 @@ Ubuntu 26.04, and the SMART collector is not tested on Linux.
 - OpenZFS 2.3 or later (the exporter reads `zpool status -j` and
   `zpool list -j`). FreeBSD 15.1 ships OpenZFS 2.4.
 - smartmontools 7 or later for the SMART collector.
+- The programs where the operating system's own packages put them, such as
+  `/sbin/zpool` on FreeBSD and `/usr/sbin/zpool` on Linux; `PATH` is not
+  searched. For a program elsewhere, such as OpenZFS built from source, set its
+  `--path.*` flag to an absolute path; `--help` lists the flags and defaults.
 - Root privileges for the SMART collector only: `smartctl` needs raw disk
   access. Every other command works unprivileged, and the packages create a
   `zpool_status_exporter` user to run the exporter without SMART data: set

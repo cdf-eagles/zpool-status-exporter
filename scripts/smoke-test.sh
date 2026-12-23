@@ -151,15 +151,16 @@ dd if=/dev/urandom of="${work}/mnt/data/file" bs=1048576 count=8 2> /dev/null
 zpool sync "$pool"
 zpool scrub -w "$pool"
 
+# PATH holds nothing, so the exporter must find its programs by absolute path.
 started=$(date +%s)
 if [ -z "$run_as" ]; then
-    "$exporter" "$listen" --no-collector.smart \
+    PATH=/nonexistent "$exporter" "$listen" --no-collector.smart \
         --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
 elif command -v runuser > /dev/null 2>&1; then
-    runuser -u "$run_as" -- "$exporter" "$listen" --no-collector.smart \
+    runuser -u "$run_as" -- env PATH=/nonexistent "$exporter" "$listen" --no-collector.smart \
         --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
 else
-    su -m "$run_as" -c "exec \"${exporter}\" ${listen} --no-collector.smart --collect.interval=1s --collect.dataset-interval=1s" \
+    su -m "$run_as" -c "exec env PATH=/nonexistent \"${exporter}\" ${listen} --no-collector.smart --collect.interval=1s --collect.dataset-interval=1s" \
         > "${work}/exporter.log" 2>&1 &
 fi
 exporter_pid=$!

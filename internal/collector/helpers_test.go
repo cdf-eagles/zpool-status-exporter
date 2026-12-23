@@ -67,8 +67,17 @@ func freebsdFake(t testing.TB) *runner.Fake {
 	})
 }
 
+// testPaths returns bare program names, the form of the commands the fake
+// runners answer.
+func testPaths() Paths {
+	return Paths{
+		Zpool: "zpool", Zfs: "zfs", Smartctl: "smartctl", Sysctl: "sysctl",
+		Geom: "geom", Glabel: "glabel", Lsblk: "lsblk", Kstat: kstatDir,
+	}
+}
+
 func freebsdPlatform(run runner.Runner) *FreeBSDPlatform {
-	return &FreeBSDPlatform{Run: run, Paths: DefaultPaths()}
+	return &FreeBSDPlatform{Run: run, Paths: testPaths()}
 }
 
 type staticCollector []prometheus.Metric

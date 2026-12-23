@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -93,6 +94,24 @@ func newApp(stdout, stderr io.Writer) (*kingpin.Application, *options) {
 	return app, o
 }
 
+// warnRelativePaths logs each program that is looked up through PATH or the
+// working directory.
+func warnRelativePaths(logger *slog.Logger, p collector.Paths) {
+	for _, program := range []struct{ flag, path string }{
+		{"path.zpool", p.Zpool},
+		{"path.zfs", p.Zfs},
+		{"path.smartctl", p.Smartctl},
+		{"path.sysctl", p.Sysctl},
+		{"path.geom", p.Geom},
+		{"path.glabel", p.Glabel},
+		{"path.lsblk", p.Lsblk},
+	} {
+		if program.path != "" && !filepath.IsAbs(program.path) {
+			logger.Warn("program path is not absolute", "flag", "--"+program.flag, "path", program.path)
+		}
+	}
+}
+
 func newRegistry(goos string, exporter prometheus.Collector) (*prometheus.Registry, error) {
 	reg := prometheus.NewRegistry()
 	for _, c := range []prometheus.Collector{
@@ -150,6 +169,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o.log.Writer = stderr
 	logger := promslog.New(&o.log)
 	logger.Info("starting", "version", version.Info(), "build_context", version.BuildContext())
+
+	warnRelativePaths(logger, o.collect.Paths)
 
 	run := runner.NewExec()
 	o.collect.Runner = run

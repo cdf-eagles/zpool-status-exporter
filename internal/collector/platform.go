@@ -78,7 +78,8 @@ type Platform interface {
 	Kstats(ctx context.Context) (KstatSnapshot, error)
 }
 
-// Paths holds the external programs and files the collectors use.
+// Paths holds the external programs and files the collectors use. A program
+// the operating system does not have is empty.
 type Paths struct {
 	Zpool    string
 	Zfs      string
@@ -90,18 +91,30 @@ type Paths struct {
 	Kstat    string
 }
 
-// DefaultPaths returns program names resolved through PATH and the Linux
-// kstat directory.
-func DefaultPaths() Paths {
+const kstatDir = "/proc/spl/kstat/zfs"
+
+// freebsdPaths are the programs of FreeBSD's base system and of the
+// sysutils/smartmontools package.
+func freebsdPaths() Paths {
 	return Paths{
-		Zpool:    "zpool",
-		Zfs:      "zfs",
-		Smartctl: "smartctl",
-		Sysctl:   "sysctl",
-		Geom:     "geom",
-		Glabel:   "glabel",
-		Lsblk:    "lsblk",
-		Kstat:    "/proc/spl/kstat/zfs",
+		Zpool:    "/sbin/zpool",
+		Zfs:      "/sbin/zfs",
+		Smartctl: "/usr/local/sbin/smartctl",
+		Sysctl:   "/sbin/sysctl",
+		Geom:     "/sbin/geom",
+		Glabel:   "/sbin/glabel",
+		Kstat:    kstatDir,
+	}
+}
+
+// linuxPaths are the programs of the distributions' packages.
+func linuxPaths() Paths {
+	return Paths{
+		Zpool:    "/usr/sbin/zpool",
+		Zfs:      "/usr/sbin/zfs",
+		Smartctl: "/usr/sbin/smartctl",
+		Lsblk:    "/usr/bin/lsblk",
+		Kstat:    kstatDir,
 	}
 }
 
