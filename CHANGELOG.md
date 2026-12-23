@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-22
+  - The README is split into shorter files: `docs/configuration.md`, `docs/collectors.md`, and `docs/metrics.md` for users, and `CONTRIBUTING.md` and `RELEASES.md` for development and releases. `UPDATE_DOCS=1 go test ./internal/collector -run TestMetricTable` now regenerates the metric table, in `docs/metrics.md`. Found internally from backlog item 843.
   - `--collector.iostat.histograms=pool` or `vdev` exports latency histograms, `zfs_pool_latency_histogram_seconds` and `zfs_vdev_latency_histogram_seconds`, from the counts that OpenZFS keeps since a pool was imported; `--collector.iostat.histogram-buckets=full` exports all 37 buckets in place of 14. They are off by default, because each pool or vdev adds 176 series, or 429 with every bucket. The averages stay. OpenZFS keeps no sum, so it is estimated from the buckets. Found internally from backlog item 829.
   - `examples/alerts.yml` gains `ZfsPoolSlowOperations`, which needs the pool histograms. Found internally from backlog item 829.
   - The datasets collector exports `zfs_dataset_key_available` (an encrypted dataset's key is loaded), `zfs_dataset_mounted`, and `zfs_dataset_snapshots_changed_timestamp_seconds`. The mount series exists only for a filesystem that ZFS mounts by itself, so 0 is always a failure. The test data is output of OpenZFS 2.4.2 on FreeBSD with a dataset in each state, and the smoke test checks a locked dataset on each system. Found internally from backlog item 828.

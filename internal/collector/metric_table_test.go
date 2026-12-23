@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	readmePath   = "../../README.md"
+	metricsDoc   = "../../docs/metrics.md"
 	tableStart   = "<!-- metrics-table:start -->"
 	tableEnd     = "<!-- metrics-table:end -->"
 	testOnlyName = "zfs_test_"
@@ -50,7 +50,7 @@ func familyType(f DynamicFamily) string {
 	}
 }
 
-// metricTable renders the README metric table from the metric definitions.
+// metricTable renders the metric table from the metric definitions.
 func metricTable() string {
 	defs := Definitions()
 	sort.Slice(defs, func(i, j int) bool { return defs[i].Name < defs[j].Name })
@@ -70,29 +70,29 @@ func metricTable() string {
 	return b.String()
 }
 
-// TestReadmeMetricTable keeps the README metric table in step with the code.
-// Run with UPDATE_README=1 to rewrite the table.
-func TestReadmeMetricTable(t *testing.T) {
-	data, err := os.ReadFile(readmePath)
+// TestMetricTable keeps the table in docs/metrics.md in step with the code.
+// Run with UPDATE_DOCS=1 to rewrite the table.
+func TestMetricTable(t *testing.T) {
+	data, err := os.ReadFile(metricsDoc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	readme := string(data)
-	start := strings.Index(readme, tableStart)
-	end := strings.Index(readme, tableEnd)
+	doc := string(data)
+	start := strings.Index(doc, tableStart)
+	end := strings.Index(doc, tableEnd)
 	if start < 0 || end < start {
-		t.Fatalf("README lacks the %s and %s markers", tableStart, tableEnd)
+		t.Fatalf("docs/metrics.md lacks the %s and %s markers", tableStart, tableEnd)
 	}
 	want := tableStart + "\n" + metricTable() + tableEnd
-	got := readme[start : end+len(tableEnd)]
+	got := doc[start : end+len(tableEnd)]
 	if got == want {
 		return
 	}
-	if os.Getenv("UPDATE_README") == "1" {
-		if err := os.WriteFile(readmePath, []byte(readme[:start]+want+readme[end+len(tableEnd):]), 0o600); err != nil {
+	if os.Getenv("UPDATE_DOCS") == "1" {
+		if err := os.WriteFile(metricsDoc, []byte(doc[:start]+want+doc[end+len(tableEnd):]), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
-	t.Fatal("README metric table is out of date; run: UPDATE_README=1 go test ./internal/collector -run TestReadmeMetricTable")
+	t.Fatal("the table in docs/metrics.md is out of date; run: UPDATE_DOCS=1 go test ./internal/collector -run TestMetricTable")
 }
