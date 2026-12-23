@@ -163,6 +163,32 @@ jobs:
             grep -qx "${name}/third_party/go/LICENSE" <<<"${listing}"
           done
 
+      # Read from the module list that Go embeds in each binary. The generator
+      # takes the platform in its package URLs from the environment, not from
+      # the binary, so GOOS and GOARCH are set for its run.
+      - name: Write a software bill of materials for each binary
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/cyclonedx-gomod" \
+            github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod
+          for os in freebsd linux; do
+            binary="build/${PROJECT}-${os}-amd64"
+            sbom="dist/${PROJECT}-${VERSION}-${os}-amd64.cdx.json"
+            GOOS="$os" GOARCH=amd64 "${RUNNER_TEMP}/cyclonedx-gomod" bin -json -std \
+              -version "v${VERSION}" -output "${sbom}" "${binary}"
+            linked=$(go version -m "${binary}" | awk '$1 == "dep" { print $2 "@" $3 }' | sort)
+            listed=$(jq -r '.components[] | select(.name != "std") | .name + "@" + .version' "${sbom}" | sort)
+            if [ -z "${linked}" ] || [ "${linked}" != "${listed}" ]; then
+              echo "::error::${sbom} does not list the modules of ${binary}"; exit 1
+            fi
+            if ! jq -e --arg platform "?goarch=amd64&goos=${os}&" \
+              'all(.metadata.component, .components[]; .purl | contains($platform))' "${sbom}" > /dev/null; then
+              echo "::error::${sbom} names another platform than ${os}"; exit 1
+            fi
+          done
+
       # Built before the signing key is on disk.
       - name: Build nfpm
         run: go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/nfpm" github.com/goreleaser/nfpm/v2/cmd/nfpm
@@ -299,6 +325,23 @@ jobs:
         with:
           subject-checksums: dist/SHA256SUMS
 
+      # The archive and the package of a system hold the same binary.
+      - name: Attest the software bill of materials of the FreeBSD files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: |
+            dist/${{ env.PROJECT }}-${{ needs.verify.outputs.version }}-freebsd-amd64.tar.gz
+            dist/${{ env.PROJECT }}-${{ needs.verify.outputs.version }}.pkg
+          sbom-path: dist/${{ env.PROJECT }}-${{ needs.verify.outputs.version }}-freebsd-amd64.cdx.json
+
+      - name: Attest the software bill of materials of the Linux files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: |
+            dist/${{ env.PROJECT }}-${{ needs.verify.outputs.version }}-linux-amd64.tar.gz
+            dist/${{ env.PROJECT }}-${{ needs.verify.outputs.version }}-1.x86_64.rpm
+          sbom-path: dist/${{ env.PROJECT }}-${{ needs.verify.outputs.version }}-linux-amd64.cdx.json
+
       - name: Create the pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -337,10 +380,17 @@ jobs:
         working-directory: dist
         run: |
           set -eu
-          awk '{print $2}' SHA256SUMS | while read -r f; do
-            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \
+          verify() {
+            gh attestation verify "$@" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yaml" \
               --source-ref "refs/tags/${RC_TAG}"
+          }
+          awk '{print $2}' SHA256SUMS | while read -r f; do
+            verify "$f"
+            case "$f" in
+              *.tar.gz | *.pkg | *.rpm) verify "$f" --predicate-type https://cyclonedx.org/bom ;;
+              *) ;;
+            esac
           done
 
       - name: Create the release

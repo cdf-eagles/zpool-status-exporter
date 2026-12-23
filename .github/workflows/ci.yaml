@@ -185,7 +185,9 @@ jobs:
             github.com/google/go-licenses/v2
           go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/nfpm" \
             github.com/goreleaser/nfpm/v2/cmd/nfpm
-          for tool in govulncheck go-licenses nfpm; do
+          go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/cyclonedx-gomod" \
+            github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod
+          for tool in govulncheck go-licenses nfpm cyclonedx-gomod; do
             "${RUNNER_TEMP}/govulncheck" -mode=binary "${RUNNER_TEMP}/${tool}"
           done
 
@@ -224,7 +226,7 @@ jobs:
           allowed="$(cat ci/allowed-licenses),MPL-2.0"
           cd ci/tools
           for tool in golang.org/x/vuln/cmd/govulncheck github.com/google/go-licenses/v2 \
-            github.com/goreleaser/nfpm/v2/cmd/nfpm; do
+            github.com/goreleaser/nfpm/v2/cmd/nfpm github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod; do
             echo "== ${tool}"
             seen=$("${RUNNER_TEMP}/go-licenses" report "${tool}")
             grep -q "^${tool%/cmd/*}," <<<"${seen}" || {
