@@ -25,7 +25,7 @@ run_as=${SMOKE_TEST_USER:-}
 listen="--web.listen-address=127.0.0.1:${port}"
 pool="zsesmoke$$"
 url="http://127.0.0.1:${port}"
-collectors="pool iostat arc kstat datasets"
+collectors="pool iostat iostat_histograms arc kstat datasets"
 exporter_pid=
 failed=0
 
@@ -159,14 +159,14 @@ zpool scrub -w "$pool"
 
 # PATH holds nothing, so the exporter must find its programs by absolute path.
 started=$(date +%s)
+set -- "$listen" --no-collector.smart --collect.interval=1s --collect.dataset-interval=1s \
+    --collector.iostat.histograms=vdev --collector.iostat.histogram-buckets=full
 if [ -z "$run_as" ]; then
-    PATH=/nonexistent "$exporter" "$listen" --no-collector.smart \
-        --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
+    PATH=/nonexistent "$exporter" "$@" > "${work}/exporter.log" 2>&1 &
 elif command -v runuser > /dev/null 2>&1; then
-    runuser -u "$run_as" -- env PATH=/nonexistent "$exporter" "$listen" --no-collector.smart \
-        --collect.interval=1s --collect.dataset-interval=1s > "${work}/exporter.log" 2>&1 &
+    runuser -u "$run_as" -- env PATH=/nonexistent "$exporter" "$@" > "${work}/exporter.log" 2>&1 &
 else
-    su -m "$run_as" -c "exec env PATH=/nonexistent \"${exporter}\" ${listen} --no-collector.smart --collect.interval=1s --collect.dataset-interval=1s" \
+    su -m "$run_as" -c "exec env PATH=/nonexistent \"${exporter}\" $*" \
         > "${work}/exporter.log" 2>&1 &
 fi
 exporter_pid=$!
@@ -206,6 +206,7 @@ if [ -n "$outdir" ]; then
     capture zpool-status.json zpool status -j --json-int -p "$pool"
     capture zpool-list.json zpool list -j --json-int -v "$pool"
     capture zpool-iostat.txt zpool iostat -Hpvl "$pool"
+    capture zpool-iostat-histogram-vdevs.txt zpool iostat -wHpv "$pool"
     capture zfs-get.txt zfs get -r -Hp -o name,property,value -t filesystem,volume all "$pool"
     case "$(uname -s)" in
         FreeBSD)
@@ -257,6 +258,10 @@ check zfs_vdev_read_errors 0 "$pool_label" 'vdev_type="file"'
 check zfs_pool_read_operations_per_second any "$pool_label"
 check zfs_pool_write_bytes_per_second any "$pool_label"
 check zfs_vdev_write_operations_per_second any "$pool_label" 'vdev="mirror-0"'
+check zfs_pool_latency_histogram_seconds_count positive "$pool_label" 'op="write"' 'queue="disk"'
+check zfs_pool_latency_histogram_seconds_sum positive "$pool_label" 'op="write"' 'queue="disk"'
+check zfs_pool_latency_histogram_seconds_bucket positive "$pool_label" 'op="write"' 'queue="disk"' 'le="68.719476735"'
+check zfs_vdev_latency_histogram_seconds_count positive "$pool_label" 'vdev_type="file"' 'op="write"' 'queue="disk"'
 check zfs_arc_size positive
 check zfs_arc_c_max positive
 check zfs_abd_linear_cnt any

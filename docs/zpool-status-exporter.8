@@ -11,6 +11,8 @@
 .Op Fl -web.systemd-socket
 .Op Fl -web.telemetry-path Ns = Ns Ar path
 .Op Fl -\&[no-\&]collector. Ns Ar name
+.Op Fl -collector.iostat.histograms Ns = Ns Ar rows
+.Op Fl -collector.iostat.histogram-buckets Ns = Ns Ar buckets
 .Op Fl -collector.datasets.include Ns = Ns Ar regexp
 .Op Fl -collector.datasets.exclude Ns = Ns Ar regexp
 .Op Fl -collector.kstat.groups Ns = Ns Ar list
@@ -52,6 +54,9 @@ and
 .It Cm iostat
 Pool and vdev input and output (I/O) rates and latencies, from
 .Ql zpool iostat -Hpvl -y Ar interval Li 1 .
+Latency histograms, from
+.Ql zpool iostat -wHp ,
+are exported on request.
 .It Cm arc
 Adaptive Replacement Cache (ARC) statistics, from
 .Ql sysctl kstat.zfs.misc.arcstats
@@ -137,8 +142,33 @@ Enabled by default.
 Collect SMART data.
 Enabled by default.
 .El
+.Ss Latency histograms
+The histograms count every I/O operation by its wait since the pool was imported.
+They need the
+.Cm iostat
+collector.
+.Bl -tag -width indent
+.It Fl -collector.iostat.histograms Ns = Ns Ar rows
+Export no histograms
+.Pq Cm off ,
+those of each pool
+.Pq Cm pool ,
+or those of each pool and each vdev
+.Pq Cm vdev .
+The default is
+.Cm off ,
+because each pool or vdev adds 176 series.
+.It Fl -collector.iostat.histogram-buckets Ns = Ns Ar buckets
+Export 14 buckets
+.Pq Cm coarse
+or all 37
+.Pq Cm full ,
+which makes 429 series of the 176.
+The default is
+.Cm coarse .
+.El
 .Ss Filters
-Everything is exported by default.
+Everything but the latency histograms is exported by default.
 The dataset expressions use the Go syntax, match a whole dataset name, and cover both the space metrics and the I/O counters.
 .Ql tank/build
 matches that dataset alone, and

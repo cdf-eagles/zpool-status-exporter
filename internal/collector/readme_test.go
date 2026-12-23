@@ -16,8 +16,11 @@ const (
 	testOnlyName = "zfs_test_"
 )
 
-func typeName(vt prometheus.ValueType) string {
-	switch vt {
+func typeName(d *MetricDef) string {
+	if d.Histogram {
+		return "histogram"
+	}
+	switch d.ValueType {
 	case prometheus.CounterValue:
 		return "counter"
 	case prometheus.GaugeValue:
@@ -57,7 +60,7 @@ func metricTable() string {
 		if strings.HasPrefix(d.Name, testOnlyName) {
 			continue
 		}
-		b.WriteString("| `" + d.Name + "` | " + typeName(d.ValueType) + " | " + labelList(d.Labels) + " | " + d.Help + " |\n")
+		b.WriteString("| `" + d.Name + "` | " + typeName(d) + " | " + labelList(d.Labels) + " | " + d.Help + " |\n")
 	}
 	fams := DynamicFamilies()
 	sort.Slice(fams, func(i, j int) bool { return fams[i].Prefix < fams[j].Prefix })

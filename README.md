@@ -157,10 +157,40 @@ Corrected errors are normal and can be many; alert on the other two when they
 rise, as `examples/alerts.yml` does. These are tested against published
 `smartctl` output, not on a disk.
 
+### Latency histograms
+
+`zfs_pool_latency_seconds` and `zfs_vdev_latency_seconds` are averages of the
+last interval, which hide a few slow operations among many fast ones. OpenZFS
+also counts every operation by its wait, and the iostat collector exports those
+counts as Prometheus histograms on request. They are off by default because
+they add many series:
+
+| Flags | Exports | Series |
+|---|---|---|
+| `--collector.iostat.histograms=off` | None, the default | 0 |
+| `--collector.iostat.histograms=pool` | `zfs_pool_latency_histogram_seconds` | 176 for each pool |
+| `--collector.iostat.histograms=vdev` | Also `zfs_vdev_latency_histogram_seconds` | 176 for each pool and each vdev |
+| `--collector.iostat.histogram-buckets=full` with either | All 37 buckets of OpenZFS instead of 14 | 429 in place of 176 |
+
+The 14 coarse buckets run from 1 microsecond to 17 seconds, each four times the
+one before; the full ones double. A quantile is only as exact as the bucket it
+falls in. Changing the buckets changes the `le` labels, so a quantile over a
+range that holds the change is wrong. The counts start when a pool is imported.
+OpenZFS keeps no sum, so `_sum` is estimated from the middle of each bucket, as
+`zpool iostat` does for its own averages: at most half too high or a quarter
+too low. The histograms report their health as the collector
+`iostat_histograms`, and `--no-collector.iostat` turns them off too.
+
+```promql
+# The wait for a disk that 99 of 100 operations stay below, by pool
+histogram_quantile(0.99, sum by (instance, pool, op, le) (
+  rate(zfs_pool_latency_histogram_seconds_bucket{queue="disk"}[10m])
+))
+```
+
 ### Exporting fewer series
 
-Every dataset, kernel statistic group, and SMART attribute value is exported by
-default. These flags leave some out; the commands the exporter runs stay the
+Everything but the latency histograms is exported by default. These flags leave some out; the commands the exporter runs stay the
 same.
 
 | Flag | Effect |
@@ -281,6 +311,7 @@ promtool test rules examples/alerts_test.yml
 | `zfs_pool_expand_size_bytes` | gauge | `pool` | Unused space the pool could grow into. |
 | `zfs_pool_fragmentation_ratio` | gauge | `pool` | Free-space fragmentation of the pool (0 to 1). |
 | `zfs_pool_free_bytes` | gauge | `pool` | Free space in the pool. |
+| `zfs_pool_latency_histogram_seconds` | histogram | `pool`, `op`, `queue` | I/O wait since the pool was imported, by operation and queue; the sum is estimated from the middle of each bucket. Exported with --collector.iostat.histograms=pool or vdev. |
 | `zfs_pool_latency_seconds` | gauge | `pool`, `op`, `queue` | Average I/O wait over the last interval, by operation and queue. |
 | `zfs_pool_needs_attention` | gauge | `pool` | Whether zpool status prints a status message for the pool (1) or not (0). |
 | `zfs_pool_read_bytes_per_second` | gauge | `pool` | Bytes read per second over the last interval. |
@@ -320,6 +351,7 @@ promtool test rules examples/alerts_test.yml
 | `zfs_vdev_allocated_bytes` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Space allocated on the vdev. |
 | `zfs_vdev_checksum_errors` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Checksum errors on the vdev since the last zpool clear. |
 | `zfs_vdev_fragmentation_ratio` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Free-space fragmentation of a top-level vdev (0 to 1). |
+| `zfs_vdev_latency_histogram_seconds` | histogram | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk`, `op`, `queue` | I/O wait since the pool was imported, by operation and queue; the sum is estimated from the middle of each bucket. Exported with --collector.iostat.histograms=vdev. |
 | `zfs_vdev_latency_seconds` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk`, `op`, `queue` | Average I/O wait over the last interval, by operation and queue. |
 | `zfs_vdev_read_bytes_per_second` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Bytes read per second over the last interval. |
 | `zfs_vdev_read_errors` | gauge | `pool`, `vdev`, `vdev_type`, `class`, `device`, `disk` | Read errors on the vdev since the last zpool clear. |

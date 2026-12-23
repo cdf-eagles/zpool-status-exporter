@@ -34,6 +34,19 @@ groups:
         annotations:
           summary: "ZFS pool {{ $labels.pool }} reports permanent data errors"
 
+      # Needs --collector.iostat.histograms=pool. An average hides a few very
+      # slow operations among many fast ones, as a failing disk causes.
+      - alert: ZfsPoolSlowOperations
+        expr: >-
+          histogram_quantile(0.99, sum by (instance, pool, op, le) (
+            rate(zfs_pool_latency_histogram_seconds_bucket{queue="disk"}[10m])
+          )) > 1
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "One in 100 {{ $labels.op }} operations of ZFS pool {{ $labels.pool }} on {{ $labels.instance }} waits more than 1 second for a disk"
+
       - alert: ZfsDatasetLocked
         expr: zfs_dataset_key_available == 0
         for: 15m

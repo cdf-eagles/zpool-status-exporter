@@ -4,7 +4,9 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -105,10 +107,28 @@ func gather(t *testing.T, c prometheus.Collector) map[string]float64 {
 	out := map[string]float64{}
 	for _, f := range families {
 		for _, m := range f.GetMetric() {
+			if h := m.GetHistogram(); h != nil {
+				addHistogramSeries(out, f.GetName(), m.GetLabel(), h)
+				continue
+			}
 			out[metricKey(f.GetName(), m.GetLabel())] = metricValue(m)
 		}
 	}
 	return out
+}
+
+// addHistogramSeries adds the series that a scrape of the histogram returns.
+func addHistogramSeries(out map[string]float64, name string, labels []*dto.LabelPair, h *dto.Histogram) {
+	le := "le"
+	bucket := func(bound string, n uint64) {
+		out[metricKey(name+"_bucket", append(slices.Clone(labels), &dto.LabelPair{Name: &le, Value: &bound}))] = float64(n)
+	}
+	for _, b := range h.GetBucket() {
+		bucket(strconv.FormatFloat(b.GetUpperBound(), 'g', -1, 64), b.GetCumulativeCount())
+	}
+	bucket("+Inf", h.GetSampleCount())
+	out[metricKey(name+"_count", labels)] = float64(h.GetSampleCount())
+	out[metricKey(name+"_sum", labels)] = h.GetSampleSum()
 }
 
 func gatherMetrics(t *testing.T, metrics []prometheus.Metric) map[string]float64 {

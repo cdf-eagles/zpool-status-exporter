@@ -67,6 +67,8 @@ func TestJobsValidation(t *testing.T) {
 		"zero timeout":        func(c *Config) { c.Timeout = 0 },
 		"bad include":         func(c *Config) { c.DatasetInclude = "tank/(" },
 		"bad exclude":         func(c *Config) { c.DatasetExclude = "tank)|(x" },
+		"unknown histograms":  func(c *Config) { c.IOStatHistograms = "pools" },
+		"unknown buckets":     func(c *Config) { c.IOStatHistogramBuckets = "13" },
 		"unknown kstat group": func(c *Config) { c.KstatGroups = "zil,abdstats" },
 		"all disabled": func(c *Config) {
 			c.Pool, c.IOStat, c.ARC, c.Kstat, c.Datasets, c.SMART = false, false, false, false, false, false

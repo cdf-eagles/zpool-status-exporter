@@ -28,6 +28,11 @@ type Config struct {
 	Datasets bool
 	SMART    bool
 
+	// IOStatHistograms is off, pool, or vdev, and IOStatHistogramBuckets is
+	// coarse or full; empty means the first of each. The iostat collector must
+	// be enabled for either to matter.
+	IOStatHistograms       string
+	IOStatHistogramBuckets string
 	// DatasetInclude and DatasetExclude are regular expressions that match a
 	// whole dataset name; empty means every dataset and none.
 	DatasetInclude string
@@ -74,6 +79,11 @@ func Jobs(cfg Config) ([]ScheduledJob, error) {
 		return nil, err
 	}
 
+	histograms, err := parseHistogramConfig(cfg.IOStatHistograms, cfg.IOStatHistogramBuckets)
+	if err != nil {
+		return nil, err
+	}
+
 	pool := &poolJob{run: cfg.Runner, zpool: cfg.Paths.Zpool, platform: cfg.Platform, logger: cfg.Logger}
 	cache := &topologyCache{maxAge: 3 * cfg.Interval, now: cfg.now, refresh: pool.topology}
 	pool.cache = cache
@@ -87,6 +97,15 @@ func Jobs(cfg Config) ([]ScheduledJob, error) {
 			Job:      &iostatJob{run: cfg.Runner, zpool: cfg.Paths.Zpool, interval: cfg.Interval, cache: cache},
 			Interval: cfg.Interval,
 			Timeout:  cfg.Interval + cfg.Timeout,
+		})
+	}
+	if cfg.IOStat && histograms.enabled {
+		jobs = append(jobs, ScheduledJob{
+			Job: &iostatHistogramJob{
+				run: cfg.Runner, zpool: cfg.Paths.Zpool, cache: cache, vdevs: histograms.vdevs, full: histograms.full,
+			},
+			Interval: cfg.Interval,
+			Timeout:  cfg.Timeout,
 		})
 	}
 	if cfg.ARC {
