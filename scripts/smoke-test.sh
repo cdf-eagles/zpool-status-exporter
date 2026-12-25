@@ -1,7 +1,7 @@
 #!/bin/sh
 #
-# Run the exporter against a real, file-backed ZFS pool and check that every
-# collector except smart succeeds and that the metrics describe the pool.
+# Run the exporter against a real ZFS pool, a mirror of two files, and check that
+# every collector except smart succeeds and that the metrics describe the pool.
 # Run as root on FreeBSD or Linux with OpenZFS 2.3 or later. The pool and its
 # backing files are removed on exit.
 #
@@ -13,6 +13,10 @@
 # SMOKE_TEST_UNIT set to an installed systemd unit, without ".service", that
 # unit runs the exporter; the unit zpool-status-exporter also runs the smart
 # collector.
+#
+# SMOKE_TEST_DISKS="<disk> <disk>" makes the pool from two empty disks, which
+# are erased, in place of two files. The smart collector, if it runs, must then
+# read both.
 
 set -eu
 
@@ -26,6 +30,7 @@ outdir=${2:-}
 port=${SMOKE_TEST_PORT:-19058}
 run_as=${SMOKE_TEST_USER:-}
 unit=${SMOKE_TEST_UNIT:-}
+disks=${SMOKE_TEST_DISKS:-}
 listen="--web.listen-address=127.0.0.1:${port}"
 pool="zsesmoke$$"
 url="http://127.0.0.1:${port}"
@@ -49,6 +54,14 @@ if [ -n "$unit" ]; then
     systemctl cat "$unit" > /dev/null 2>&1 || fail "no unit ${unit}"
     ! systemctl is-active -q "$unit" || fail "the unit ${unit} is already running"
     drop_in="/run/systemd/system/${unit}.service.d"
+fi
+if [ -n "$disks" ]; then
+    # shellcheck disable=SC2086
+    set -- $disks
+    [ "$#" -eq 2 ] || fail "SMOKE_TEST_DISKS must name two disks"
+    for disk in "$@"; do
+        [ -b "$disk" ] || [ -c "$disk" ] || fail "${disk} is not a disk"
+    done
 fi
 zpool status -j > /dev/null 2>&1 || fail "zpool status -j failed; OpenZFS 2.3 or later is needed"
 
@@ -170,6 +183,23 @@ check_between() {
     fi
 }
 
+# check_disks
+# Passes when the metrics tie each disk's vdev to the disk and, with the smart
+# collector, to its SMART data.
+check_disks() {
+    for disk in $disks; do
+        disk_name=$(readlink -f "$disk")
+        disk_label="disk=\"${disk_name##*/}\""
+        check zfs_disk_info 1 "$disk_label"
+        check zfs_vdev_state 1 "$pool_label" "vdev=\"${disk##*/}\"" "$disk_label" "$leaf_label" 'state="ONLINE"'
+        if [ "$unit" = zpool-status-exporter ]; then
+            check zfs_smart_device_info 1 "$disk_label"
+            check zfs_smart_device_up 1 "device=\"${disk_name##*/}\""
+            check zfs_smart_healthy 1 "device=\"${disk_name##*/}\""
+        fi
+    done
+}
+
 # check_smart
 # Passes when the exporter reads each disk that smartctl reads outside the
 # unit. Bits 0 and 1 of smartctl's exit status mean that it read nothing.
@@ -192,8 +222,16 @@ check_smart() {
 }
 
 zpool version
-truncate -s 128M "${work}/disk0" "${work}/disk1"
-zpool create -m "${work}/mnt" "$pool" mirror "${work}/disk0" "${work}/disk1"
+if [ -n "$disks" ]; then
+    if command -v udevadm > /dev/null 2>&1; then
+        udevadm settle
+    fi
+    # shellcheck disable=SC2086
+    zpool create -m "${work}/mnt" "$pool" mirror $disks
+else
+    truncate -s 128M "${work}/disk0" "${work}/disk1"
+    zpool create -m "${work}/mnt" "$pool" mirror "${work}/disk0" "${work}/disk1"
+fi
 zfs create "${pool}/data"
 dd if=/dev/urandom of="${work}/mnt/data/file" bs=1048576 count=8 2> /dev/null
 zfs snapshot "${pool}/data@smoke"
@@ -305,7 +343,10 @@ fi
 
 pool_label="pool=\"${pool}\""
 data_label="dataset=\"${pool}/data\""
-file_label='vdev_type="file"'
+leaf_label='vdev_type="file"'
+if [ -n "$disks" ]; then
+    leaf_label='vdev_type="disk"'
+fi
 
 [ "$(fetch_url "${url}/healthz")" = ok ] || fail "/healthz did not answer ok"
 if [ -n "$run_as" ]; then
@@ -318,6 +359,9 @@ if [ -n "$unit" ]; then
 fi
 if [ "$unit" = zpool-status-exporter ]; then
     check_smart
+fi
+if [ -n "$disks" ]; then
+    check_disks
 fi
 
 check zpool_status_exporter_build_info 1
@@ -340,13 +384,13 @@ check zfs_pool_data_errors 0 "$pool_label"
 check zfs_pool_scan_state 1 "$pool_label" 'function="SCRUB"' 'state="FINISHED"'
 check zfs_pool_scan_end_time_seconds positive "$pool_label"
 check zfs_vdev_state 1 "$pool_label" 'vdev="mirror-0"' 'vdev_type="mirror"' 'state="ONLINE"'
-check zfs_vdev_state 1 "$pool_label" "$file_label" 'state="ONLINE"'
-check zfs_vdev_size_bytes positive "$pool_label" "$file_label"
-check zfs_vdev_read_errors 0 "$pool_label" "$file_label"
-check zfs_vdev_trim_state 1 "$pool_label" "$file_label" 'state="COMPLETE"'
-check zfs_vdev_trim_end_time_seconds positive "$pool_label" "$file_label"
-check zfs_vdev_trim_trimmed_bytes positive "$pool_label" "$file_label"
-check zfs_vdev_trim_errors_total 0 "$pool_label" "$file_label"
+check zfs_vdev_state 1 "$pool_label" "$leaf_label" 'state="ONLINE"'
+check zfs_vdev_size_bytes positive "$pool_label" "$leaf_label"
+check zfs_vdev_read_errors 0 "$pool_label" "$leaf_label"
+check zfs_vdev_trim_state 1 "$pool_label" "$leaf_label" 'state="COMPLETE"'
+check zfs_vdev_trim_end_time_seconds positive "$pool_label" "$leaf_label"
+check zfs_vdev_trim_trimmed_bytes positive "$pool_label" "$leaf_label"
+check zfs_vdev_trim_errors_total 0 "$pool_label" "$leaf_label"
 check zfs_pool_block_clone_used_bytes any "$pool_label"
 check zfs_pool_block_clone_saved_bytes any "$pool_label"
 check zfs_pool_block_clone_ratio positive "$pool_label"
@@ -356,7 +400,7 @@ check zfs_vdev_write_operations_per_second any "$pool_label" 'vdev="mirror-0"'
 check zfs_pool_latency_histogram_seconds_count positive "$pool_label" 'op="write"' 'queue="disk"'
 check zfs_pool_latency_histogram_seconds_sum positive "$pool_label" 'op="write"' 'queue="disk"'
 check zfs_pool_latency_histogram_seconds_bucket positive "$pool_label" 'op="write"' 'queue="disk"' 'le="68.719476735"'
-check zfs_vdev_latency_histogram_seconds_count positive "$pool_label" "$file_label" 'op="write"' 'queue="disk"'
+check zfs_vdev_latency_histogram_seconds_count positive "$pool_label" "$leaf_label" 'op="write"' 'queue="disk"'
 check zfs_arc_size positive
 check zfs_arc_c_max positive
 check zfs_abd_linear_cnt any

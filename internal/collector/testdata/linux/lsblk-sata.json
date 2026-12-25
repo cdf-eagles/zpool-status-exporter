@@ -1,0 +1,98 @@
+{
+   "blockdevices": [
+      {
+         "name": "/dev/sda",
+         "pkname": null,
+         "type": "disk",
+         "model": "QEMU HARDDISK",
+         "serial": "ZSETEST001",
+         "wwn": "0x5000c50000000001",
+         "children": [
+            {
+               "name": "/dev/sda1",
+               "pkname": "/dev/sda",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": "0x5000c50000000001"
+            },{
+               "name": "/dev/sda9",
+               "pkname": "/dev/sda",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": "0x5000c50000000001"
+            }
+         ]
+      },{
+         "name": "/dev/sdb",
+         "pkname": null,
+         "type": "disk",
+         "model": "QEMU HARDDISK",
+         "serial": "ZSETEST002",
+         "wwn": "0x5000c50000000002",
+         "children": [
+            {
+               "name": "/dev/sdb1",
+               "pkname": "/dev/sdb",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": "0x5000c50000000002"
+            },{
+               "name": "/dev/sdb9",
+               "pkname": "/dev/sdb",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": "0x5000c50000000002"
+            }
+         ]
+      },{
+         "name": "/dev/sr0",
+         "pkname": null,
+         "type": "rom",
+         "model": "QEMU DVD-ROM",
+         "serial": "QM00005",
+         "wwn": null
+      },{
+         "name": "/dev/vda",
+         "pkname": null,
+         "type": "disk",
+         "model": null,
+         "serial": null,
+         "wwn": null,
+         "children": [
+            {
+               "name": "/dev/vda1",
+               "pkname": "/dev/vda",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": null
+            },{
+               "name": "/dev/vda2",
+               "pkname": "/dev/vda",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": null
+            },{
+               "name": "/dev/vda3",
+               "pkname": "/dev/vda",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": null
+            },{
+               "name": "/dev/vda4",
+               "pkname": "/dev/vda",
+               "type": "part",
+               "model": null,
+               "serial": null,
+               "wwn": null
+            }
+         ]
+      }
+   ]
+}

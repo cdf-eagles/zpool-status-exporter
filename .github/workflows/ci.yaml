@@ -329,6 +329,65 @@ jobs:
           path: ${{ runner.temp }}/smoke/
           if-no-files-found: warn
 
+  smoke-almalinux:
+    name: Smoke test on AlmaLinux ${{ matrix.release }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["9", "10"]
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The package holds placeholder license texts and is signed with a key
+      # made here; the release collects the real texts and holds the real key.
+      - name: Build the RPM package
+        env:
+          ARCH: amd64
+          VERSION: 0.0.0
+        run: |
+          set -euo pipefail
+          mkdir -p build/licenses-linux-amd64/third_party/go dist
+          cp LICENSE build/licenses-linux-amd64/LICENSE
+          cp LICENSE build/licenses-linux-amd64/third_party/go/LICENSE
+          gzip -9nc docs/zpool-status-exporter.8 > dist/zpool-status-exporter.8.gz
+          CGO_ENABLED=0 go build -trimpath -o build/zpool-status-exporter-linux-amd64 ./cmd/zpool-status-exporter
+          go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/nfpm" github.com/goreleaser/nfpm/v2/cmd/nfpm
+          gpg --batch --quiet --passphrase '' --quick-gen-key 'zpool-status-exporter test' ed25519 sign never
+          gpg --batch --armor --export-secret-keys 'zpool-status-exporter test' > build/rpm-signing.asc
+          "${RUNNER_TEMP}/nfpm" pkg --packager rpm --config packaging/nfpm.yaml --target dist/
+
+      - name: Install the virtual machine tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends genisoimage qemu-system-x86 qemu-utils
+
+      - name: Run the package's systemd units in an AlmaLinux ${{ matrix.release }} virtual machine
+        env:
+          RELEASE: ${{ matrix.release }}
+        run: |
+          set -euo pipefail
+          sudo chmod a+rw /dev/kvm
+          sh packaging/test/check-rpm-vm.sh "${RELEASE}" dist/zpool-status-exporter-0.0.0-1.x86_64.rpm build/smoke
+
+      - name: Upload the metrics and the captured command output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: smoke-almalinux-${{ matrix.release }}
+          path: build/smoke/
+          if-no-files-found: warn
+
   smoke-freebsd:
     name: Smoke test on FreeBSD (${{ matrix.support }} supported)
     runs-on: ubuntu-24.04

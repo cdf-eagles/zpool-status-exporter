@@ -33,8 +33,7 @@ repository and are not repeated here.
   `runner.Fake`, and `runner.Exec` is tested with a helper process.
 - Test data is real output captured from a host, with serial numbers, WWNs,
   and pool GUIDs replaced (`internal/collector/testdata`). Never write
-  fixtures from an assumed format; `linux/lsblk-synthesized.json` is the
-  documented exception until a Linux host with SATA disks is available.
+  fixtures from an assumed format.
   Output that another project captured and publishes is allowed when no such
   hardware is at hand and its license is on the allow-list; keep its license
   and source beside it, as `smartctl_exporter/` does.
@@ -81,7 +80,8 @@ repository and are not repeated here.
   key, and an unsigned `.deb`; `packaging/test/` checks them on AlmaLinux 9 and
   10, Debian 13, and Ubuntu 26.04, on amd64 and arm64). Keep the manual
   page in `docs/` in step with the flags. The Linux smoke job runs both
-  systemd units, but on Ubuntu's systemd only.
+  systemd units on Ubuntu, and `packaging/test/check-rpm-vm.sh` runs them from
+  the installed RPM in AlmaLinux 9 and 10 virtual machines.
 
 ## Branches and releases
 

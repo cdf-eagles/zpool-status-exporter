@@ -10,7 +10,8 @@ Adaptive Replacement Cache (ARC) and other kernel statistics, datasets, and disk
 Self-Monitoring, Analysis and Reporting Technology (SMART) data.
 
 FreeBSD on amd64 is the primary platform. Linux support, on amd64 and arm64, is
-best effort: every collector but SMART is tested there.
+best effort: every collector is tested there, SMART only on NVM Express (NVMe)
+disks and on emulated Serial Advanced Technology Attachment (SATA) disks.
 
 ![The example Grafana dashboard: pool health, capacity, fragmentation, scrub age, and pool I/O](docs/images/grafana-dashboard.png)
 
