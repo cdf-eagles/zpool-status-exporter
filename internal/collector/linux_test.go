@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -76,4 +77,24 @@ func TestLinuxDevicesCaptured(t *testing.T) {
 	if dev, disk := m.Resolve("/dev/nvme0n1p13"); dev != "nvme0n1p13" || disk != "nvme0n1" {
 		t.Fatalf("Resolve = %s %s", dev, disk)
 	}
+}
+
+func TestSmartCollectorLinux(t *testing.T) {
+	sda := fixture(t, "linux/smartctl-x-sata.json")
+	sdb := strings.NewReplacer("/dev/sda", "/dev/sdb", "ZSETEST001", "ZSETEST002").Replace(sda)
+	run := runner.NewFake(map[string]runner.Response{
+		cmdLsblk: {Stdout: fixture(t, "linux/lsblk-sata.json")},
+		cmdScan:  {Stdout: fixture(t, "linux/smartctl-scan-open.txt")},
+		"smartctl -j -x -n standby -d sat /dev/sda": {Stdout: sda, ExitCode: 4},
+		"smartctl -j -x -n standby -d sat /dev/sdb": {Stdout: sdb, ExitCode: 4},
+	})
+	j := newSmartJob(run)
+	j.platform = &LinuxPlatform{Run: run, Paths: testPaths()}
+	got := collect(t, j)
+	want(t, got, `zfs_smart_device_info{device="sda",disk="sda",firmware="2.5+",model="QEMU HARDDISK",protocol="ATA",serial="ZSETEST001",wwn="5000c50000000001"}`, 1)
+	want(t, got, `zfs_smart_device_up{device="sdb"}`, 1)
+	want(t, got, `zfs_smart_healthy{device="sda"}`, 1)
+	want(t, got, `zfs_smart_temperature_celsius{device="sda"}`, 31)
+	want(t, got, `zfs_smart_power_on_seconds{device="sda"}`, 3600)
+	want(t, got, `zfs_smart_attribute_raw_value{attribute="Start_Stop_Count",device="sda",id="4"}`, 100)
 }

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24
+  - Continuous integration (CI) installs the RPM package in AlmaLinux 9 and 10 virtual machines and runs both of its systemd units against a pool on two emulated Serial Advanced Technology Attachment (SATA) disks, whose SMART data it checks. The last Linux test data written by hand is replaced by output captured there. Found internally from backlog item 263.
 - 2026-12-23
   - Releases carry arm64 builds: archives for FreeBSD and Linux, and `.deb` and `.rpm` packages that apt and dnf install from the account's package repository. Each has a software bill of materials (SBOM). The release installs the packages on their own architecture before it publishes a candidate, and continuous integration (CI) runs the Linux smoke test on arm64 too. The FreeBSD arm64 build is not tested. Found internally from backlog item 831.
   - apt installs the exporter on Debian 13 and Ubuntu 26.04 from the account's package repository (https://cdf-eagles.github.io/packages/). The new `.deb` package keeps its settings in `/etc/default/zpool-status-exporter`, which both systemd units now read too, and its license texts in `/usr/share/doc/zpool-status-exporter/`. The release checks that it installs, keeps changed settings when it is removed and installed again, and leaves none after a purge. Found internally from backlog item 845.

@@ -53,7 +53,9 @@ Each run samples one full interval, so the rates have no gaps.
 ## smart
 
 Reads Self-Monitoring, Analysis and Reporting Technology (SMART) data. It needs
-[root](configuration.md#running-without-root) and is not tested on Linux.
+[root](configuration.md#running-without-root). On Linux it is tested
+only on NVM Express (NVMe) disks and on emulated Serial Advanced Technology
+Attachment (SATA) disks.
 
 ### Sleeping disks
 
@@ -64,7 +66,7 @@ that scan. Enclosure devices are skipped.
 
 ### Self-tests
 
-For Advanced Technology Attachment (ATA) and NVM Express (NVMe) disks, from the
+For Advanced Technology Attachment (ATA) and NVMe disks, from the
 log in the output already fetched:
 
 - `zfs_smart_self_test_passed` and `zfs_smart_self_test_age_seconds` describe the

@@ -14,10 +14,10 @@ import (
 const cmdLsblk = "lsblk -J -p -o NAME,PKNAME,TYPE,MODEL,SERIAL,WWN"
 
 func TestLinuxDevices(t *testing.T) {
-	f := runner.NewFake(map[string]runner.Response{cmdLsblk: {Stdout: fixture(t, "linux/lsblk-synthesized.json")}})
+	f := runner.NewFake(map[string]runner.Response{cmdLsblk: {Stdout: fixture(t, "linux/lsblk-sata.json")}})
 	links := map[string]string{
-		"/dev/disk/by-id/ata-WDC_WD80EFZZ-68BTXN0_SERIALL001-part1": "/dev/sda1",
-		"/dev/disk/by-id/wwn-0x5000000000000102":                    "/dev/sdb",
+		"/dev/disk/by-id/ata-QEMU_HARDDISK_ZSETEST001-part1": "/dev/sda1",
+		"/dev/disk/by-id/wwn-0x5000c50000000002":             "/dev/sdb",
 	}
 	p := &LinuxPlatform{Run: f, Paths: testPaths(), EvalSymlinks: func(s string) (string, error) {
 		if r, ok := links[s]; ok {
@@ -29,15 +29,15 @@ func TestLinuxDevices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Disks) != 3 || m.Disks["sda"].Serial != "SERIALL001" || m.Disks["sda"].WWN != "5000000000000101" {
+	if len(m.Disks) != 3 || m.Disks["sda"].Serial != "ZSETEST001" || m.Disks["sda"].WWN != "5000c50000000001" {
 		t.Fatalf("disks = %+v", m.Disks)
 	}
 	cases := map[string][2]string{
-		"/dev/disk/by-id/ata-WDC_WD80EFZZ-68BTXN0_SERIALL001-part1": {"sda1", "sda"},
-		"/dev/disk/by-id/wwn-0x5000000000000102":                    {"sdb", "sdb"},
-		"/dev/nvme0n1":                                              {"nvme0n1", "nvme0n1"},
-		"/dev/sr0":                                                  {"sr0", ""},
-		"/dev/unknown9":                                             {"unknown9", ""},
+		"/dev/disk/by-id/ata-QEMU_HARDDISK_ZSETEST001-part1": {"sda1", "sda"},
+		"/dev/disk/by-id/wwn-0x5000c50000000002":             {"sdb", "sdb"},
+		"/dev/vda4":                                          {"vda4", "vda"},
+		"/dev/sr0":                                           {"sr0", ""},
+		"/dev/unknown9":                                      {"unknown9", ""},
 	}
 	for in, w := range cases {
 		dev, disk := m.Resolve(in)
@@ -45,7 +45,7 @@ func TestLinuxDevices(t *testing.T) {
 			t.Fatalf("Resolve(%s) = %s %s, want %v", in, dev, disk, w)
 		}
 	}
-	if d, ok := m.DiskBySerial("serialL003"); !ok || d.Name != "nvme0n1" {
+	if d, ok := m.DiskBySerial("zsetest002"); !ok || d.Name != "sdb" {
 		t.Fatalf("DiskBySerial = %+v %v", d, ok)
 	}
 	if p.Name() != "linux" || (&FreeBSDPlatform{}).Name() != "freebsd" {
