@@ -57,8 +57,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
+# download <file> <url>
 download() {
-    curl -fsSL --retry 3 -o "$1" "$2"
+    download_file=$1
+    download_url=$2
+    curl -fsSL --retry 3 -o "$download_file" "$download_url"
 }
 
 mkdir -m 0700 "${work}/gnupg"
