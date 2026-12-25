@@ -21,7 +21,7 @@ env:
 jobs:
   verify:
     name: Verify the tag
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       kind: ${{ steps.check.outputs.kind }}
@@ -79,7 +79,7 @@ jobs:
     name: Build binaries and the Linux packages
     needs: verify
     if: needs.verify.outputs.kind == 'rc'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out code
@@ -323,7 +323,7 @@ jobs:
   freebsd-pkg:
     name: Build the FreeBSD package
     needs: [verify, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out code
@@ -361,7 +361,7 @@ jobs:
   publish-rc:
     name: Publish the release candidate
     needs: [verify, build, check-linux, freebsd-pkg]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -432,7 +432,7 @@ jobs:
     name: Publish the release from its release candidate
     needs: verify
     if: needs.verify.outputs.kind == 'final'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -484,7 +484,7 @@ jobs:
     name: Open the package repository pull request
     needs: [verify, publish-final]
     if: needs.verify.outputs.kind == 'final'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read

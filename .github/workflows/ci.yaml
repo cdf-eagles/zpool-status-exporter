@@ -26,13 +26,15 @@ env:
   PROMETHEUS_VERSION: 3.17.0
   PROMETHEUS_SHA256: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
   PYTHON_VERSION: "3.13.18"
+  # pip skips packages less than seven days old; pre-commit's pip reads this too.
+  PIP_UPLOADED_PRIOR_TO: P7D
   # <GOOS>-<GOARCH> of each released binary.
   PLATFORMS: freebsd-amd64 freebsd-arm64 linux-amd64 linux-arm64
 
 jobs:
   lint:
     name: Lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out code
@@ -120,7 +122,7 @@ jobs:
 
   secrets:
     name: Secret scan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out the full history
@@ -149,7 +151,7 @@ jobs:
 
   test:
     name: Test and build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out code
@@ -390,7 +392,7 @@ jobs:
 
   smoke-freebsd:
     name: Smoke test on FreeBSD (${{ matrix.support }} supported)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -447,7 +449,7 @@ jobs:
 
   snyk:
     name: Snyk
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out code
@@ -523,7 +525,7 @@ jobs:
       (github.event_name == 'pull_request' &&
        github.actor != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -596,4 +598,4 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: cdf-eagles/.github/.github/workflows/tool-drift.yaml@361f01a6e0d17a4897f64d0a9ead5aa5769cc160  # v1.1.2
+    uses: cdf-eagles/.github/.github/workflows/tool-drift.yaml@8681888d92e95143f51145cb184dcff88c044bc5  # v1.1.3

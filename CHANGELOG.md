@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-25
+  - The jobs still on Ubuntu 24.04 move to GitHub's Ubuntu 26.04 image, and the Tool drift call to v1.1.3, which runs there too. Found internally from backlog item 664.
+  - Continuous integration (CI) installs no Python package released less than seven days ago, dependencies and those of pre-commit's Python hooks included, so a compromised release has a week to be found before CI runs it. Dependabot's version updates wait the same seven days, and `CONTRIBUTING.md` says how to merge a security update sooner. Found internally from backlog item 861.
 - 2026-12-24
   - Continuous integration (CI) installs the RPM package in AlmaLinux 9 and 10 virtual machines and runs both of its systemd units against a pool on two emulated Serial Advanced Technology Attachment (SATA) disks, whose SMART data it checks. The last Linux test data written by hand is replaced by output captured there. Found internally from backlog item 263.
 - 2026-12-23

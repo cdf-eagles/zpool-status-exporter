@@ -5,6 +5,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -13,6 +15,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       go-modules:
         patterns: ["*"]
@@ -21,6 +25,8 @@ updates:
     directory: /ci/tools
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       ci-go-tools:
         patterns: ["*"]
@@ -29,6 +35,8 @@ updates:
     directory: /ci
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       ci-python-tools:
         patterns: ["*"]
@@ -37,6 +45,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       pre-commit-hooks:
         patterns: ["*"]
@@ -45,6 +55,8 @@ updates:
     directory: /packaging/test/almalinux10
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       almalinux10-image:
         patterns: ["*"]
@@ -54,6 +66,8 @@ updates:
     directory: /packaging/test/almalinux9
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: almalinux
         update-types: ["version-update:semver-major"]
@@ -66,6 +80,8 @@ updates:
     directory: /packaging/test/debian13
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: debian
         update-types: ["version-update:semver-major"]
@@ -77,6 +93,8 @@ updates:
     directory: /packaging/test/ubuntu2604
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: ubuntu
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
