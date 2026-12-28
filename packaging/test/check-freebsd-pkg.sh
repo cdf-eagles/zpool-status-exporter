@@ -1,185 +1,97 @@
 #!/bin/sh
-#
-# Install the FreeBSD package, check its files and its account, start the
-# exporter through its rc script as the unprivileged account and as root,
-# restart it across a change of that account and after an upgrade, start it with
-# a web configuration file, and remove the package. Run as root on FreeBSD with the ZFS module loaded;
-# it changes /etc/rc.conf and removes its changes on exit.
-#
-# Usage: check-freebsd-pkg.sh <package>
-
+# Throwaway proof, never merged: run the three repositories' FreeBSD package
+# scripts on this virtual machine, and install a package made as FreeBSD 15.2
+# makes it.
 set -eu
 
-if [ "$#" -ne 1 ]; then
-    echo "usage: $0 <package>" >&2
-    exit 64
-fi
-
 package=$1
-account=zpool_status_exporter
-preferred_id=710
-address=127.0.0.1:10058
-exporter=/usr/local/bin/zpool-status-exporter
-web_dir=/usr/local/etc/zpool-status-exporter-test
+packages_sha=2604c805b32e23f5bbc84b2aa8f039b36c34ff5b
+findbig_sha=d93eff7a98388a97a3de3e7cff8ec293ca4f4cd6
+top=$(pwd)
+host=$(freebsd-version)
+annotations() { pkg query -F "$1" '%At=%Av'; }
 
-fail() {
-    echo "check-freebsd-pkg: $*" >&2
-    exit 1
-}
+echo "R_HOST=${host} osversion=$(uname -U) pkg=$(pkg -v)"
 
-cleanup() {
-    status=$?
-    trap - EXIT
-    service zpool_status_exporter onestop > /dev/null 2>&1 || true
-    for variable in smart listen_address web_config datasets_exclude args; do
-        sysrc -x "zpool_status_exporter_${variable}" > /dev/null 2>&1 || true
-    done
-    rm -rf "$web_dir"
-    exit "$status"
-}
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-
-[ "$(id -u)" -eq 0 ] || fail "must run as root"
-[ -f "$package" ] || fail "no package at ${package}"
-
-id_was_free=yes
-if pw usershow -u "$preferred_id" > /dev/null 2>&1 || pw groupshow -g "$preferred_id" > /dev/null 2>&1; then
-    id_was_free=no
-fi
-
+echo "== exporter package built here"
+echo "R_NATIVE_ANNOTATIONS=[$(annotations "$package")]"
 pkg add "$package"
-for f in "$exporter" \
-    /usr/local/etc/rc.d/zpool_status_exporter \
-    /usr/local/share/man/man8/zpool-status-exporter.8.gz; do
-    [ -f "$f" ] || fail "not installed: ${f}"
-done
-pw usershow "$account" > /dev/null 2>&1 || fail "the package did not create the user ${account}"
-pw groupshow "$account" > /dev/null 2>&1 || fail "the package did not create the group ${account}"
-echo "account: $(id "$account")"
-if [ "$id_was_free" = yes ] && [ "$(id -u "$account")" -ne "$preferred_id" ]; then
-    fail "${account} did not get the free user number ${preferred_id}"
-fi
-
-# configure <smart: YES or NO>
-configure() {
-    configure_smart=$1
-    sysrc zpool_status_exporter_smart="$configure_smart" zpool_status_exporter_listen_address="$address" > /dev/null
-}
-
-# expect_user <user> <case>: the exporter answers, and only that user runs it.
-expect_user() {
-    expect_name=$1
-    expect_case=$2
-    tries=0
-    until fetch -q -T 5 -o - "http://${address}/metrics" 2> /dev/null |
-        grep -q '^zfs_exporter_collector_up{collector="arc"} 1$'; do
-        tries=$((tries + 1))
-        [ "$tries" -lt 30 ] || fail "no metrics: ${expect_case}"
-        sleep 1
-    done
-    pgrep -u "$expect_name" -f "$exporter" > /dev/null || fail "the exporter does not run as ${expect_name}: ${expect_case}"
-    for other in root "$account"; do
-        if [ "$other" != "$expect_name" ] && pgrep -u "$other" -f "$exporter" > /dev/null; then
-            fail "an exporter still runs as ${other}: ${expect_case}"
-        fi
-    done
-    service zpool_status_exporter onestatus
-    echo "ok: runs as ${expect_name}: ${expect_case}"
-}
-
-stop_and_check() {
-    service zpool_status_exporter onestop
-    tries=0
-    while pgrep -f "$exporter" > /dev/null; do
-        tries=$((tries + 1))
-        [ "$tries" -lt 15 ] || fail "the exporter is still running after onestop"
-        sleep 1
-    done
-}
-
-configure NO
-service zpool_status_exporter onestart
-expect_user "$account" "start with SMART off"
-stop_and_check
-
-configure YES
-service zpool_status_exporter onestart
-expect_user root "start with SMART on"
-configure NO
-service zpool_status_exporter onerestart
-expect_user "$account" "restart after SMART is turned off"
-configure YES
-service zpool_status_exporter onerestart
-expect_user root "restart after SMART is turned on"
-stop_and_check
-
-# Releases before 1.3.0 ran the exporter as root with these pidfiles.
-daemon -f -r -S -T zpool_status_exporter -P /var/run/zpool_status_exporter_supervisor.pid \
-    -p /var/run/zpool_status_exporter.pid "$exporter" --web.listen-address="$address"
-expect_user root "started by an earlier release"
-configure NO
-service zpool_status_exporter onerestart
-expect_user "$account" "restart after an upgrade with SMART off"
-stop_and_check
-
-# The dataset expression and the empty list, in both run modes: rc.subr(8)
-# starts an unprivileged service through two more shells.
-expression='no-such-pool/(a|b)[$].*\.x(/.*)?'
-sysrc zpool_status_exporter_datasets_exclude="$(printf '%s' "$expression" | sed 's/[\\$]/\\&/g')" \
-    zpool_status_exporter_args="--collector.kstat.groups= --no-collector.smart.attribute-limits" > /dev/null
-for smart in NO YES; do
-    configure "$smart"
-    service zpool_status_exporter onestart
-    case "$smart" in YES) user=root ;; *) user=$account ;; esac
-    expect_user "$user" "start with filters"
-    # procstat can fail at random with "Cannot allocate memory".
-    tries=0
-    until procstat -e "$(cat /var/run/zpool_status_exporter/exporter.pid)" |
-        grep -Fq "ZPOOL_STATUS_EXPORTER_DATASETS_EXCLUDE=${expression}"; do
-        tries=$((tries + 1))
-        [ "$tries" -lt 10 ] || fail "the dataset expression did not reach the exporter unchanged as ${user}"
-        sleep 1
-    done
-    if fetch -q -T 5 -o - "http://${address}/metrics" | grep -q '^zfs_abd_'; then
-        fail "a kernel statistic group is exported with an empty group list"
-    fi
-    echo "ok: the filters reach the exporter as ${user}"
-    stop_and_check
-done
-sysrc -x zpool_status_exporter_datasets_exclude zpool_status_exporter_args > /dev/null
-configure NO
-
-install -d -o root -g "$account" -m 0750 "$web_dir"
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
-    -subj /CN=localhost -keyout "${web_dir}/key.pem" -out "${web_dir}/cert.pem" 2> /dev/null
-cat > "${web_dir}/web-config.yml" << EOF
-tls_server_config:
-  cert_file: ${web_dir}/cert.pem
-  key_file: ${web_dir}/key.pem
-EOF
-chown "root:${account}" "$web_dir"/*
-chmod 0640 "$web_dir"/*
-sysrc zpool_status_exporter_web_config="${web_dir}/web-config.yml" > /dev/null
-service zpool_status_exporter onestart
-tries=0
-until [ "$(fetch -q -T 5 --no-verify-peer --no-verify-hostname -o - "https://${address}/healthz" 2> /dev/null)" = ok ]; do
-    tries=$((tries + 1))
-    [ "$tries" -lt 30 ] || fail "no answer over TLS with a web configuration file"
-    sleep 1
-done
-if fetch -q -T 5 -o /dev/null "http://${address}/metrics" 2> /dev/null; then
-    fail "metrics are served over plain HTTP with a web configuration file"
-fi
-echo "ok: the web configuration file turns on TLS"
-stop_and_check
-rm -r "$web_dir"
-if service zpool_status_exporter onestart; then
-    fail "the service starts without its web configuration file"
-fi
-echo "ok: a missing web configuration file stops the start"
-
+echo "R_NATIVE_INSTALLED=$(pkg query '%n-%v %q' zpool-status-exporter)"
 pkg delete -y zpool-status-exporter
-[ ! -e "$exporter" ] || fail "${exporter} is still installed after pkg delete"
-pw usershow "$account" > /dev/null 2>&1 || fail "pkg delete removed the user ${account}"
-echo "check-freebsd-pkg: install, account, both run modes, restarts between them, an upgrade, filters, a web configuration file, and removal passed"
+
+echo "== exporter package built as on 15.2"
+env OSVERSION=1502000 sh packaging/freebsd/build-pkg.sh 0.0.1 \
+    build/zpool-status-exporter-freebsd-amd64 build/licenses-test build/pkg152
+echo "R_152_ANNOTATIONS=[$(annotations build/pkg152/zpool-status-exporter-0.0.1.pkg)]"
+pkg add build/pkg152/zpool-status-exporter-0.0.1.pkg < /dev/null
+echo "R_152_INSTALLED=$(pkg query '%n-%v %q' zpool-status-exporter)"
+pkg delete -y zpool-status-exporter
+
+echo "== control: a manifest without an ABI, built as on 15.2"
+mkdir -p build/control/root/usr/local/share/proof
+echo proof > build/control/root/usr/local/share/proof/file
+cat > build/control/+MANIFEST <<'MANIFEST'
+name: "proof-control"
+origin: "sysutils/proof-control"
+version: "0.0.1"
+comment: "Control"
+maintainer: "noreply@github.com"
+www: "https://github.com/cdf-eagles"
+prefix: "/usr/local"
+desc: "Control"
+MANIFEST
+echo share/proof/file > build/control/plist
+env OSVERSION=1502000 pkg create -M build/control/+MANIFEST -p build/control/plist -r build/control/root -o build/control
+echo "R_CONTROL_ANNOTATIONS=[$(annotations build/control/proof-control-0.0.1.pkg)]"
+rc=0
+pkg add build/control/proof-control-0.0.1.pkg < /dev/null || rc=$?
+if pkg info -e proof-control; then
+    echo "R_CONTROL=installed rc=${rc}"
+    pkg delete -y proof-control
+else
+    echo "R_CONTROL=refused rc=${rc}"
+fi
+
+echo "== packages: scripts/test-freebsd-repository.sh"
+mkdir -p build/packages build/findbig
+fetch -q -o build/packages.tgz "https://github.com/cdf-eagles/packages/archive/${packages_sha}.tar.gz"
+tar -xzf build/packages.tgz -C build/packages --strip-components 1
+cd "${top}/build/packages"
+sh scripts/test-freebsd-repository.sh
+
+echo "== packages: the catalog of the released files, as Deploy builds it"
+mkdir -p in site-out
+fetch_release() {
+    want=$(awk -v f="$4" '$3 == f { print $4 }' "sources/$2.txt")
+    fetch -q -o "in/$4" "https://github.com/$1/$2/releases/download/$3/$4"
+    [ -n "$want" ] && [ "$(sha256 -q "in/$4")" = "$want" ]
+}
+fetch_release cdf-eagles py-findbig v0.9.0 findbig-0.9.0.pkg
+fetch_release cdf-eagles zpool-status-exporter v1.5.0 zpool-status-exporter-1.5.0.pkg
+openssl genrsa -out proof.rsa 2048 2> /dev/null
+openssl rsa -in proof.rsa -pubout -out proof.pub 2> /dev/null
+PKG_KEY_FILE=proof.rsa PKG_PUBKEY="$(pwd)/proof.pub" SITE_URL="file://$(pwd)/site-out" \
+    sh scripts/build-freebsd-repository.sh in site-out
+mkdir -p /usr/local/etc/pkg/repos
+cp site-out/packages.conf /usr/local/etc/pkg/repos/packages.conf
+pkg update -f
+pkg install -y findbig zpool-status-exporter
+echo "R_CATALOG_INSTALLED=$(pkg query '%n-%v from %R;' findbig zpool-status-exporter | tr '\n' ' ')"
+findbig --version
+pkg delete -y findbig zpool-status-exporter
+rm /usr/local/etc/pkg/repos/packages.conf
+
+echo "== py-findbig: the Packages job's FreeBSD steps"
+cd "$top"
+fetch -q -o build/findbig.tgz "https://github.com/cdf-eagles/py-findbig/archive/${findbig_sha}.tar.gz"
+tar -xzf build/findbig.tgz -C build/findbig --strip-components 1
+cd "${top}/build/findbig"
+version=$(python3 findbig.py --version | sed -n 's/^findbig\.py v//p')
+mandoc -Tlint -Wwarning docs/findbig.1
+env OSVERSION=1502000 sh packaging/freebsd/build-pkg.sh "$version" findbig.py pkg-out
+echo "R_FINDBIG_ANNOTATIONS=[$(annotations "pkg-out/findbig-${version}.pkg")]"
+pkg add "pkg-out/findbig-${version}.pkg" < /dev/null
+sh packaging/test/check-installed.sh "$version" /usr/local/share/man/man1/findbig.1.gz
+pkg delete -y findbig
+
+echo "PROOF PASS on ${host}"
