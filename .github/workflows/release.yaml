@@ -342,11 +342,12 @@ jobs:
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         with:
-          release: "15.1"
+          release: "15.2"
           usesh: true
           envs: VERSION PROJECT
           run: |
             set -eu
+            freebsd-version
             mkdir -p pkg-out
             chmod 0755 "build/${PROJECT}-freebsd-amd64"
             sh packaging/freebsd/build-pkg.sh "$VERSION" "build/${PROJECT}-freebsd-amd64" build/licenses-freebsd-amd64 pkg-out
