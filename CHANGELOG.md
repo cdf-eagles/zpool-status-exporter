@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-28
+  - The release builds the FreeBSD package on FreeBSD 15.2 instead of 15.1, and its log names the release it ran on. The package still installs on FreeBSD 15.1. Found internally from backlog item 870.
 - 2026-12-25
   - The jobs still on Ubuntu 24.04 move to GitHub's Ubuntu 26.04 image, and the Tool drift call to v1.1.3, which runs there too. Found internally from backlog item 664.
   - Continuous integration (CI) installs no Python package released less than seven days ago, dependencies and those of pre-commit's Python hooks included, so a compromised release has a week to be found before CI runs it. Dependabot's version updates wait the same seven days, and `CONTRIBUTING.md` says how to merge a security update sooner. Found internally from backlog item 861.
