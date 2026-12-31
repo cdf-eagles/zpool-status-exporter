@@ -20,8 +20,10 @@ standard library and every module in each binary:
 or a package, add `--predicate-type https://cyclonedx.org/bom`.
 
 [`packaging/packages-signing.asc`](packaging/packages-signing.asc) verifies the
-signature of the RPM (Red Hat Package Manager) packages. The Debian packages are
-not signed themselves; the package repository signs the index that lists them.
+signature of the RPM (Red Hat Package Manager) packages. Up to v1.5.0, use the
+[earlier key](https://github.com/cdf-eagles/packages/blob/main/keys/packages-signing-old.asc).
+The Debian packages are not signed themselves; the package repository signs the
+index that lists them.
 
 ## Versions
 

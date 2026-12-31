@@ -64,8 +64,8 @@ sudo dnf install zpool-status-exporter
 sudo systemctl enable --now zpool-status-exporter
 ```
 
-Before accepting the signing key, compare its fingerprint with the
-[published one](https://github.com/cdf-eagles/packages#keys).
+Before accepting the signing keys, compare each fingerprint with the
+[published ones](https://github.com/cdf-eagles/packages#keys).
 
 ### Linux with apt (amd64 and arm64)
 
