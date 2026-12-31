@@ -368,7 +368,7 @@ jobs:
           gzip -9nc docs/zpool-status-exporter.8 > dist/zpool-status-exporter.8.gz
           CGO_ENABLED=0 go build -trimpath -o build/zpool-status-exporter-linux-amd64 ./cmd/zpool-status-exporter
           go build -modfile=ci/tools/go.mod -trimpath -o "${RUNNER_TEMP}/nfpm" github.com/goreleaser/nfpm/v2/cmd/nfpm
-          gpg --batch --quiet --passphrase '' --quick-gen-key 'zpool-status-exporter test' ed25519 sign never
+          gpg --batch --quiet --passphrase '' --quick-gen-key 'zpool-status-exporter test' rsa4096 sign never
           gpg --batch --armor --export-secret-keys 'zpool-status-exporter test' > build/rpm-signing.asc
           "${RUNNER_TEMP}/nfpm" pkg --packager rpm --config packaging/nfpm.yaml --target dist/
 
