@@ -92,7 +92,7 @@ the metrics and the command output as an artifact.
 | Tools | Pinned in | Updated by |
 |---|---|---|
 | Python tools | `ci/requirements.txt` | Dependabot |
-| actionlint and golangci-lint | `.pre-commit-config.yaml` | Dependabot |
+| arbitre and golangci-lint | `.pre-commit-config.yaml` | Dependabot |
 | govulncheck, go-licenses, nfpm, and cyclonedx-gomod | `ci/tools/go.mod`, a module apart from the exporter's build; CI runs govulncheck and a license check on them | Dependabot |
 | Go | `go.mod`, `ci/tools/go.mod`, and the golangci-lint hook | Hand |
 | gitleaks, promtool, the Snyk command-line tool, and Python | `.github/workflows/ci.yaml`, all but Python with a checksum | Hand |
