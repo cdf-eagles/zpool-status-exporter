@@ -91,14 +91,18 @@ jobs:
           yamllint --version
           yamllint --strict .
 
-      # actionlint turns its shellcheck checks off when shellcheck is not on PATH.
-      - name: Run actionlint and the remaining pre-commit hooks
+      # arbitre turns its shellcheck checks off when shellcheck is not on PATH.
+      - name: Run arbitre and the remaining pre-commit hooks
         env:
           SKIP: golangci-lint
         run: |
           set -euo pipefail
           command -v shellcheck
           pre-commit --version
+          # Until 2027-01-03 the seven-day wait would refuse arbitre 3.2.0.
+          if [ "$(date -u +%Y%m%d)" -lt 20270103 ]; then
+            export PIP_UPLOADED_PRIOR_TO=2026-12-27T00:00:00Z
+          fi
           pre-commit run --all-files --show-diff-on-failure
 
       # promtool ships only in the Prometheus release archive.

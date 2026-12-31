@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-30
+  - The workflow files are checked by arbitre v3.2.0, a maintained fork of actionlint, instead of actionlint, because actionlint has had no commit since April 2026. The checks stay the same, plus about 15 that only arbitre has. arbitre knows the Ubuntu 26.04 runner labels, so `.github/actionlint.yaml` is removed. Until 2027-01-03, the job's hooks step accepts Python packages uploaded before 2026-12-27, because this release is less than seven days old. Found internally from backlog item 345.
 - 2026-12-28
   - The release builds the FreeBSD package on FreeBSD 15.2 instead of 15.1, and its log names the release it ran on. The package still installs on FreeBSD 15.1. Found internally from backlog item 870.
 - 2026-12-25
