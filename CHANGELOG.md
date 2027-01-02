@@ -1,5 +1,8 @@
 # Changelog
 
+- 2027-01-02
+  - Every pull request is scanned with open-source tools: Opengrep for source code, OSV-Scanner for dependencies, and Trivy for Dockerfiles. They need no account, so no test limit can stop them. `CONTRIBUTING.md` links to what fails and how to accept a finding. Found internally from backlog item 933.
+  - The Snyk job runs weekly and by hand, no longer on every pull request and push. An issue opens when the weekly Snyk job or security scan fails. Found internally from backlog item 933.
 - 2026-12-31
   - The next release signs the RPM packages with the package repository's new OpenPGP key, Rivest-Shamir-Adleman (RSA) with 4096 bits, instead of the Ed25519 key, which the National Institute of Standards and Technology (NIST) disallows for new signatures after 2027. `PACKAGES_SIGNING_KEY` holds the new key, and continuous integration (CI) signs its test package with a throwaway key of the same kind. Found internally from backlog item 917.
 - 2026-12-30
