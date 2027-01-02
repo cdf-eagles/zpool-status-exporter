@@ -80,8 +80,10 @@ Jobs of the continuous integration (CI) workflow, `.github/workflows/ci.yaml`:
 | Smoke test on Linux | The smoke test, and both systemd units, on Ubuntu 26.04 with its OpenZFS package, on amd64 and on arm64 |
 | Smoke test on AlmaLinux | The RPM package, installed in AlmaLinux 9 and 10 virtual machines with Security-Enhanced Linux (SELinux) enforcing: both systemd units against a pool on two emulated Serial Advanced Technology Attachment (SATA) disks, SMART data included (`packaging/test/check-rpm-vm.sh`). Not a required check, because a new AlmaLinux minor release can precede its OpenZFS packages |
 | Smoke test on FreeBSD | The smoke test, and the package and its rc script with and without the smart collector (`packaging/test/check-freebsd-pkg.sh`), on the oldest and the newest supported release (15.1 and 15.2) |
-| Snyk | Fails on a high or critical issue in `go.mod` or `ci/requirements.txt` |
+| Security scan | Scans the source code, the dependencies, and any Dockerfiles with open-source scanners. [Security scan](https://github.com/cdf-eagles/.github/blob/main/docs/security-scan.md) says what fails and how to accept a finding |
+| Snyk | Weekly and by hand; fails on a high or critical issue in `go.mod` or `ci/requirements.txt` |
 | SonarCloud | Sends the analysis and test coverage, and fails when the quality gate does, which includes 80 percent coverage of new code. Runs on `main` and on this repository's own pull requests |
+| Weekly report | Weekly; opens an issue when the security scan or Snyk fails |
 | Tool drift | Weekly; opens an issue when Go, Python, gitleaks, promtool, or the Snyk command-line tool is behind its latest release |
 
 The smoke tests run as root and as the `zpool_status_exporter` user, and upload
@@ -110,8 +112,7 @@ the release is seven days old.
 
 ### Secrets
 
-- `SNYK_TOKEN` is both an Actions and a Dependabot secret, because Dependabot's
-  pull requests cannot read Actions secrets.
+- `SNYK_TOKEN` is an Actions secret.
 - `AWS_SONARCLOUD_ROLE_ARN` is the Amazon Resource Name (ARN) of an Amazon Web
   Services (AWS) role. The SonarCloud job assumes it with the run's OpenID Connect
   (OIDC) token and reads the SonarCloud token from Systems Manager Parameter
